@@ -1,0 +1,11 @@
+{
+  "description": "Synthetic warehouse utterances. Generated locally, never used as canned runtime replies.",
+  "cases": [
+    {"id": "normal", "text": "Conveyor zero four is making a grinding noise. This is high urgency.", "label": "complete_issue", "expected_asset": "CV-04"},
+    {"id": "missing", "text": "The forklift needs attention.", "label": "missing_issue_and_urgency", "expected_asset": "FL-12"},
+    {"id": "correction", "text": "Wait, I meant the air compressor. It is leaking air. Normal urgency.", "label": "interruption_correction", "expected_asset": "AC-07"},
+    {"id": "confirmation", "text": "Confirm ticket.", "label": "explicit_confirmation"},
+    {"id": "negation", "text": "Do not confirm ticket.", "label": "rejected_confirmation"},
+    {"id": "silence", "text": "", "label": "no_turn", "duration_seconds": 2}
+  ]
+}

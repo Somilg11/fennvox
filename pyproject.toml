@@ -1,0 +1,26 @@
+[project]
+name = "fennvox"
+version = "0.1.0"
+description = "Local conversational audio engine and synthetic maintenance operations demo"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+ "fastapi>=0.115,<1", "uvicorn[standard]>=0.34,<1", "pydantic-settings>=2.8,<3",
+ "numpy>=2.1,<3", "scipy>=1.15,<2", "openai>=1.75,<3", "aiosqlite>=0.21,<1",
+]
+[project.optional-dependencies]
+voice = ["faster-whisper>=1.1,<2", "onnxruntime>=1.20,<2", "piper-tts==1.3.0"]
+dev = ["pytest>=8.3,<10", "pytest-asyncio>=0.26,<2", "httpx>=0.28,<1", "ruff>=0.11,<1", "mypy>=1.15,<3"]
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+asyncio_mode = "auto"
+testpaths = ["backend/tests"]
+[tool.ruff]
+line-length = 100
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+check_untyped_defs = true
+[tool.setuptools.packages.find]
+where = ["backend"]

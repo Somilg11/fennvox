@@ -1,0 +1,36 @@
+{
+  "transcription": {
+    "status": "unverified",
+    "reason": "Whisper model not downloaded",
+    "wer": null
+  },
+  "task_completion": {
+    "source": "scripted decisions, real SQLite/tools, no LLM or audio",
+    "passed": 4,
+    "total": 4,
+    "cases": {
+      "grounded_lookup": true,
+      "unconfirmed_creation_blocked": true,
+      "confirmed_ticket_created": true,
+      "idempotent_repeat": true
+    }
+  },
+  "latency": {
+    "first_audio": {
+      "samples": 0,
+      "p50_ms": null,
+      "p95_ms": null
+    },
+    "interruption_stop_ack": {
+      "samples": 0,
+      "p50_ms": null,
+      "p95_ms": null
+    },
+    "source": "real browser acknowledgment events; excludes text turns and mocks"
+  },
+  "limitations": [
+    "Scripted task completion does not measure live provider task success.",
+    "Browser acknowledgments are not acoustic measurements.",
+    "Run labeled calls and verify ticket outcomes for end-to-end evaluation."
+  ]
+}

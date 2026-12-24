@@ -1,0 +1,62 @@
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+import pytest_asyncio
+from fennvox.config import Settings
+from fennvox.engine import Session
+from fennvox.store import Store
+
+
+@pytest_asyncio.fixture
+async def store(tmp_path):
+    db = Store(str(tmp_path / "test.sqlite3"))
+    await db.initialize()
+    return db
+
+
+class FakeModels:
+    vad = None
+
+    async def probability(self, state, frame):
+        return float(np.max(frame) > 0.1)
+
+    async def transcribe(self, audio):
+        return "Conveyor 04 is grinding. High urgency."
+
+    async def synthesize(self, text):
+        return bytes(320), 16000
+
+
+class FakeProvider:
+    def __init__(self):
+        self.calls = []
+
+    async def decide(self, history, usage):
+        self.calls.append(list(history))
+        usage({"input": 10, "output": 5})
+        return {"name": "ask", "arguments": {"field": "urgency"}}, {}
+
+
+@pytest.fixture
+def models():
+    return FakeModels()
+
+
+@pytest.fixture
+def provider():
+    return FakeProvider()
+
+
+@pytest.fixture
+def factory(store, models, provider):
+    def make():
+        events = []
+
+        async def send(event):
+            events.append(event)
+
+        session = Session(Settings(), store, models, provider, send)
+        return SimpleNamespace(session=session, events=events)
+
+    return make

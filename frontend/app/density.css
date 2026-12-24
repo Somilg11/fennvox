@@ -1,0 +1,467 @@
+/* Shared compact density. Dimensions change directly, without scaling content. */
+:root {
+  --space-panel: 14px;
+  --space-section: 12px;
+  --text-body: 13px;
+  --text-heading: 18px;
+}
+body {
+  font-size: 14px;
+}
+.app-shell {
+  font-size: 13px;
+  gap: 8px;
+  padding: 8px 8px 8px 0;
+  --sidebar-width: 204px;
+}
+.app-shell .sidebar {
+  padding: 2px 10px 0 12px;
+}
+.app-shell .brand {
+  font-size: 21px;
+  min-height: 36px;
+}
+.app-shell .brand img {
+  width: 26px;
+  height: 26px;
+}
+.app-shell .sidebar-workspace {
+  font-size: 11px;
+  padding: 6px 8px 10px;
+}
+.app-shell .sidebar-search {
+  min-height: 32px;
+  margin-bottom: 16px;
+}
+.app-shell .nav-item {
+  min-height: 34px;
+  padding: 7px 9px;
+  gap: 8px;
+  font-size: 12px;
+}
+.app-shell .second-label {
+  margin-top: 18px;
+}
+.app-shell .local-indicator {
+  padding: 9px 8px;
+}
+.app-shell .privacy {
+  padding: 6px 8px 10px;
+}
+.app-shell .profile {
+  padding-top: 10px;
+}
+.app-shell .topbar {
+  height: 46px;
+  flex-basis: 46px;
+  padding: 0 14px;
+}
+.app-shell main.playground-main {
+  padding: 14px 14px 0;
+}
+.app-shell .page-heading {
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.app-shell .page-heading h1 {
+  font-size: 20px;
+  letter-spacing: -0.4px;
+}
+.app-shell .page-heading p {
+  font-size: 12px;
+  margin-top: 4px;
+}
+.app-shell .playground-grid {
+  gap: 12px;
+}
+.app-shell .operations-column {
+  gap: 12px;
+}
+.app-shell .panel-heading {
+  padding: 12px 14px;
+}
+.app-shell .workspace-facts {
+  margin-bottom: 12px;
+}
+.app-shell .workspace-facts > div {
+  padding: 9px 12px;
+}
+.app-shell .notice {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.app-shell .voice-stage {
+  padding: 14px;
+}
+.app-shell .voice-stage h2 {
+  font-size: 19px;
+}
+.app-shell .voice-stage > p {
+  font-size: 12px;
+  margin-top: 6px;
+}
+.app-shell .transcript-list {
+  padding: 12px 14px;
+}
+.app-shell .transcript-item {
+  padding-block: 10px;
+}
+.app-shell .empty {
+  padding: 24px 14px;
+}
+.app-shell .empty h2 {
+  font-size: 17px;
+}
+:is(.app-shell, .product-landing) .operations-view {
+  font-size: 12px;
+}
+:is(.app-shell, .product-landing) .operations-toolbar {
+  gap: 10px;
+  margin-bottom: 12px;
+}
+:is(.app-shell, .product-landing) .operations-split {
+  gap: 12px;
+}
+:is(.app-shell, .product-landing) .surface-padding {
+  padding: var(--space-panel);
+}
+:is(.app-shell, .product-landing) .operations-detail .surface-padding {
+  padding: 14px;
+}
+:is(.app-shell, .product-landing) .detail-tab {
+  padding: 10px 12px;
+  min-height: 38px;
+  font-size: 12px;
+}
+:is(.app-shell, .product-landing) .operations-detail h2 {
+  font-size: 17px;
+}
+:is(.app-shell, .product-landing) .section-caption {
+  margin-block: 14px 9px;
+}
+:is(.app-shell, .product-landing) .overview-kpis {
+  gap: 10px;
+  margin-bottom: 12px;
+}
+:is(.app-shell, .product-landing) .overview-kpis > div {
+  padding: 12px 14px;
+}
+:is(.app-shell, .product-landing) .overview-kpis strong {
+  font-size: 25px;
+}
+:is(.app-shell, .product-landing) .overview-card-head {
+  padding: 10px 12px;
+  min-height: 48px;
+}
+:is(.app-shell, .product-landing) .overview-card-head h2 {
+  font-size: 13px;
+}
+:is(.app-shell, .product-landing) .overview-card-body {
+  padding: 14px;
+}
+:is(.app-shell, .product-landing) .agent-overview-grid {
+  gap: 12px;
+}
+:is(.app-shell, .product-landing) .permissions-presets {
+  gap: 8px;
+  padding: 6px;
+}
+:is(.app-shell, .product-landing) .permission-preset {
+  padding: 12px;
+}
+:is(.app-shell, .product-landing) .permissions-hero {
+  margin-bottom: 18px;
+}
+:is(.app-shell, .product-landing) .permission-row {
+  padding: 12px;
+}
+:is(.app-shell, .product-landing) .engine-inspector .surface-padding {
+  padding: 14px;
+}
+:is(.app-shell, .product-landing) .engine-inspector h2 {
+  font-size: 18px;
+  margin-block: 12px 8px;
+}
+:is(.app-shell, .product-landing) .engine-guarantees {
+  margin-top: 16px;
+}
+:is(.app-shell, .product-landing) .engine-guarantees li {
+  gap: 9px;
+  padding-block: 9px;
+  font-size: 11px;
+}
+:is(.app-shell, .product-landing) .engine-io {
+  margin-top: 14px;
+}
+:is(.app-shell, .product-landing) .engine-io > div {
+  padding: 12px;
+}
+:is(.app-shell, .product-landing) .architecture-stats > div {
+  padding: 14px;
+}
+:is(.app-shell, .product-landing) .architecture-stats strong {
+  font-size: 18px;
+}
+:is(.app-shell, .product-landing) .investigation-toolbar {
+  margin-bottom: 12px;
+}
+:is(.app-shell, .product-landing) .investigation-inspector {
+  padding: 14px;
+}
+:is(.app-shell, .product-landing) .contract-inspector-body {
+  padding: 14px;
+}
+:is(.app-shell, .product-landing) .contract-inspector-body h2 {
+  font-size: 17px;
+}
+:is(.app-shell, .product-landing) .roadmap-toolbar {
+  padding: 12px 14px;
+}
+:is(.app-shell, .product-landing) .roadmap-inspector {
+  padding: 14px;
+}
+:is(.app-shell, .product-landing) .trace-heading {
+  padding: 12px 14px;
+}
+:is(.app-shell, .product-landing) .ui-button {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 11px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+:is(.app-shell, .product-landing) .ui-button[data-icon-only="true"] {
+  width: 32px;
+  padding: 0;
+}
+/* Tailwind's reset removes the native dialog margin, so explicitly center it. */
+.stage-dialog {
+  inset: 0;
+  margin: auto;
+  width: min(440px, calc(100vw - 28px));
+  max-height: 82dvh;
+  font-size: 12px;
+}
+.stage-dialog .engine-inspector {
+  max-height: 80dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.stage-dialog .engine-inspector .detail-tab {
+  min-height: 38px;
+  padding: 10px 42px 10px 14px;
+  font-size: 12px;
+}
+.stage-dialog .engine-inspector .surface-padding {
+  padding: 14px;
+}
+.stage-dialog .engine-inspector h2 {
+  font-size: 17px;
+  margin: 12px 0 8px;
+  line-height: 1.35;
+}
+.stage-dialog .engine-inspector p {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.stage-dialog .engine-inspector .pipeline-node-icon {
+  width: 34px;
+  height: 34px;
+}
+.stage-dialog .engine-inspector .engine-io {
+  margin-top: 14px;
+}
+.stage-dialog .engine-inspector .engine-io > div {
+  padding: 11px;
+}
+.stage-dialog .engine-inspector .engine-guarantees {
+  margin-top: 14px;
+}
+.stage-dialog .engine-inspector .engine-guarantees li {
+  padding-block: 8px;
+  gap: 8px;
+  font-size: 11px;
+}
+.stage-dialog-close {
+  width: 26px;
+  height: 26px;
+  top: 6px;
+  right: 7px;
+}
+.product-hero h1 {
+  font-size: clamp(38px, 4.2vw, 54px);
+}
+.product-hero-copy > p {
+  font-size: 13px;
+}
+.gallery-intro h2 {
+  font-size: 30px;
+}
+.gallery-intro > p {
+  font-size: 14px;
+}
+.capability-panel button {
+  padding: 26px 28px 0;
+}
+.capability-panel strong {
+  font-size: 26px;
+}
+.capability-content {
+  padding-inline: 28px;
+}
+.capability-content > p {
+  font-size: 14px;
+}
+.product-final h2 {
+  font-size: 24px;
+}
+@media (max-width: 760px) {
+  .gallery-intro h2 {
+    font-size: 27px;
+  }
+  .product-hero h1 {
+    font-size: 39px;
+  }
+}
+@media (max-width: 960px) {
+  .app-shell {
+    --sidebar-width: 62px;
+    gap: 6px;
+  }
+  .app-shell .sidebar {
+    padding: 4px 6px 0;
+  }
+}
+@media (max-width: 480px) {
+  .app-shell {
+    --sidebar-width: 51px;
+    gap: 3px;
+    padding: 6px 6px 6px 0;
+  }
+  .app-shell .sidebar {
+    padding: 3px 4px 0;
+  }
+  .app-shell main.playground-main {
+    padding: 12px 10px 0;
+  }
+}
+.stage-dialog .engine-inspector h3 {
+  margin: 16px 0 8px;
+  font-size: 11px;
+}
+.stage-dialog .engine-inspector .engine-guarantees li {
+  margin: 6px 0;
+  padding-block: 0;
+}
+.stage-dialog .engine-inspector .inspector-scope {
+  margin-top: 14px;
+  padding-top: 12px;
+}
+/* Keep the native modal open through its exit so focus returns after the fade. */
+.stage-dialog[open] {
+  animation: stage-dialog-enter 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.stage-dialog[open]::backdrop {
+  animation: stage-backdrop-enter 220ms ease both;
+}
+.stage-dialog[open][data-closing="true"] {
+  animation: stage-dialog-leave 160ms ease-in both;
+  pointer-events: none;
+}
+.stage-dialog[open][data-closing="true"]::backdrop {
+  animation: stage-backdrop-leave 160ms ease-in both;
+}
+@keyframes stage-dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes stage-dialog-leave {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@keyframes stage-backdrop-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes stage-backdrop-leave {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-dialog[open],
+  .stage-dialog[open]::backdrop,
+  .stage-dialog[open][data-closing="true"],
+  .stage-dialog[open][data-closing="true"]::backdrop {
+    animation: none;
+  }
+}
+/* Borderless surfaces and controls, including dropdowns portaled to body.
+   Important keeps component-injected and selected-state borders from returning. */
+:is(.app-shell, .product-landing, .stage-dialog),
+:is(.app-shell, .product-landing, .stage-dialog) *,
+.fv-select-menu,
+.fv-select-menu * {
+  border-style: none !important;
+}
+/* The source button draws an extra one-pixel shadow ring beyond its border. */
+body .ui-button,
+body .ui-button:hover,
+body .ui-button:active,
+:is(.app-shell, .product-landing, .stage-dialog)
+  :is(button, input, textarea, select),
+:is(.app-shell, .product-landing)
+  :is(.sidebar-search, .contract-search, .hq-graph-tools > label) {
+  box-shadow: none !important;
+}
+:is(.app-shell, .product-landing, .stage-dialog)
+  :is(button, input, textarea, select):focus-visible,
+.fv-select-trigger:focus-visible {
+  outline: 2px solid #a8b5ed;
+  outline-offset: 2px;
+}
+/* Focus uses surface contrast instead of an outline or edge ring. */
+:is(.app-shell, .product-landing, .stage-dialog)
+  :is(button, input, textarea, select, a):focus-visible,
+.fv-select-trigger:focus-visible,
+.fv-select-menu :focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+:is(.app-shell, .product-landing, .stage-dialog)
+  :is(button, select):focus-visible,
+.fv-select-trigger:focus-visible {
+  filter: brightness(1.18);
+}
+:is(.app-shell, .product-landing, .stage-dialog) a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:is(.app-shell, .product-landing)
+  :is(.sidebar-search, .contract-search, .hq-graph-tools > label):focus-within {
+  background: #29292f;
+}
+:is(.app-shell, .product-landing)
+  :is(.sidebar-search, .contract-search, .hq-graph-tools > label)
+  input:focus-visible {
+  background: transparent;
+}

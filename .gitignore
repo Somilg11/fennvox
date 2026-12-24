@@ -1,0 +1,27 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.pyc
+*.sqlite*
+models/
+node_modules/
+.next/
+*.tsbuildinfo
+fixtures/generated/
+reports/
+
+# Local runtime data and operating-system metadata
+/data/
+.DS_Store
+*.log
+
+# Exported frontend builds and test coverage
+/frontend/out/
+/frontend/coverage/
+.coverage
+htmlcov/
