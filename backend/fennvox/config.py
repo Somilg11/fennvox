@@ -7,8 +7,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="FENNVOX_", env_file=".env", extra="ignore")
-    provider: Literal["gemini", "groq", "openai"] = "gemini"
+    provider: Literal["gemini", "groq", "openai", "sarvam"] = "gemini"
     model: str = "gemini-2.5-flash"
+    language: Literal["en-IN", "hi-IN", "hinglish"] = "en-IN"
+    sarvam_stt_model: str = "saaras:v4"
+    sarvam_tts_model: str = "bulbul:v3"
+    asset_builder_model: str = "openai/gpt-oss-20b"
+    sarvam_speaker: str = "shubh"
     database: str = "data/fennvox.sqlite3"
     whisper_model: str = "models/whisper-base.en"
     vad_model: str = "models/silero_vad.onnx"

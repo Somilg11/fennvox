@@ -29,3 +29,7 @@ The live workspace renders private API records and measured session state. Missi
 The landing orb cycles visual states without microphone capture. Its explicit live action uses the regular voice hook and browser permission flow. Decorative signal graphics and structural wire motion do not represent live traffic or audio levels.
 
 Scroll reveals, dialogs, state transitions, expandable capability panels and icon tooltips include reduced-motion behavior. Canvas fades remain constant on hover and focus and do not cover search/filter toolbars. Compact surfaces use background contrast rather than decorative borders or focus rings.
+
+### Static landing workspace image
+
+The landing hero's `frontend/public/illustrations/workspace-preview.webp` is an original rendered illustration of the Fennvox voice workspace, using the approved fox mark and synthetic warehouse example (CV-04). It does not contain live session data. The source layout is `docs/design/hero-dashboard.html` (1440×840 CSS pixels, rendered at 2×). Real interactive engine and transcript controls remain in the playground. The image is not a claim that the dark workspace has switched themes.

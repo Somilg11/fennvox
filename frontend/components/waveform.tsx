@@ -34,7 +34,7 @@ export function Waveform({
       for (let i = 0; i < count; i++) {
         const bin = Math.floor((i / count) * 90);
         const amplitude = active ? Math.max(a[bin], b[bin]) / 255 : 0;
-        const barHeight = 3 + amplitude * 120;
+        const barHeight = 3 + amplitude * Math.max(0, Math.min(120, height - 7));
         ctx.fillStyle =
           amplitude > 0.04
             ? `rgba(251, 160, 66, ${0.4 + amplitude * 0.6})`

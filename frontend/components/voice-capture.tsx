@@ -63,6 +63,7 @@ export function VoiceCapture({
   muted,
   state,
   ready = true,
+  microphoneEnabled = true,
   onStart,
   onEnd,
   onMute,
@@ -71,6 +72,7 @@ export function VoiceCapture({
   muted: boolean;
   state: string;
   ready?: boolean;
+  microphoneEnabled?: boolean;
   onStart: () => void;
   onEnd: () => void;
   onMute: () => void;
@@ -85,7 +87,7 @@ export function VoiceCapture({
           icon={muted ? <MicOff size={18} /> : <Mic size={18} />}
           aria-label={muted ? "Unmute microphone" : "Mute microphone"}
           aria-pressed={muted}
-          disabled={!connected}
+          disabled={!connected || !microphoneEnabled}
           onClick={onMute}
         />
         <Button

@@ -1,5 +1,6 @@
 "use client";
-import { AlertCircle, Database, RefreshCw } from "lucide-react";
+import { Database, RefreshCw } from "lucide-react";
+import { FennMascot } from "./ui/fenn-mascot";
 import { Button } from "@/components/ui/affect-button";
 export function RemoteState({
   title,
@@ -28,7 +29,7 @@ export function RemoteState({
       </div>
       {error ? (
         <div className="operations-error remote-error" role="alert">
-          <AlertCircle size={17} />
+          <FennMascot size={54} expression={/offline|connect|network/i.test(error)?"offline":"alert"}/>
           <div>
             <strong>Records unavailable</strong>
             <p>{error}</p>
@@ -36,9 +37,7 @@ export function RemoteState({
           </div>
         </div>
       ) : (
-        <p className="remote-loading-label" role="status">
-          Loading local records…
-        </p>
+        <p className="remote-loading-label mascot-inline-notice" role="status"><FennMascot size={42} expression="loading"/> Loading local records…</p>
       )}
       <div className="operations-split remote-skeleton" aria-hidden="true">
         <div>

@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.websockets import WebSocketDisconnect
 
+from .agent_assets import AgentProfile, BuilderRequest, build_agent, groq_key
 from .config import Settings
 from .engine import Session
 from .models import Models
@@ -26,6 +27,7 @@ models = Models(settings)
 provider = Provider(settings)
 access_token = secrets.token_urlsafe(32)
 active: set[str] = set()
+authoring_lock = asyncio.Lock()
 
 
 @asynccontextmanager
@@ -37,6 +39,8 @@ async def lifespan(app: FastAPI):
     with contextlib.suppress(asyncio.CancelledError):
         await load_task
     models.close()
+    if speech := getattr(models, "speech", None):
+        await speech.client.aclose()
     await provider.client.close()
 
 
@@ -46,7 +50,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.origin],
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
 )
 
@@ -83,6 +87,12 @@ async def health() -> dict:
         "model": settings.model,
         "silence_ms": settings.silence_ms,
         "active_sessions": len(active),
+        "language": settings.language,
+        "languages": ["en-IN", "hi-IN", "hinglish"] if settings.provider == "sarvam" else ["en-IN"],
+        "speech_backend": "sarvam" if settings.provider == "sarvam" else "local",
+        "stt_model": settings.sarvam_stt_model if settings.provider == "sarvam" else "whisper",
+        "tts_model": settings.sarvam_tts_model if settings.provider == "sarvam" else "piper",
+        "endpointing": "energy threshold" if settings.provider == "sarvam" else "Silero VAD",
     }
 
 
@@ -109,20 +119,79 @@ async def assets() -> list:
     return await store.query("SELECT * FROM assets ORDER BY asset_id")
 
 
+@app.get("/api/agent-assets", dependencies=[Depends(authorize)])
+async def agent_assets() -> dict:
+    return {"assets": await store.agent_assets(), "builder_ready": bool(groq_key())}
+
+
+@app.post("/api/agent-assets/generate", dependencies=[Depends(authorize)])
+async def generate_agent_asset(body: BuilderRequest, request: Request) -> dict:
+    if request.headers.get("origin") != settings.origin:
+        raise HTTPException(403, "Invalid origin")
+    if not groq_key():
+        raise HTTPException(503, "Add GROQ_API_KEY to the server environment")
+    if authoring_lock.locked():
+        raise HTTPException(429, "An asset is already being generated")
+    try:
+        async with authoring_lock:
+            draft = await build_agent(
+                body.descriptions,
+                settings.asset_builder_model,
+                questions_history=body.questions_history,
+                base_profile=body.base_profile.model_dump() if body.base_profile else None,
+            )
+            return draft.model_dump()
+    except Exception as exc:
+        raise HTTPException(
+            502, f"Groq could not generate a valid draft ({type(exc).__name__})"
+        ) from None
+
+
+@app.post("/api/agent-assets", dependencies=[Depends(authorize)])
+async def create_agent_asset(body: AgentProfile, request: Request) -> dict:
+    if request.headers.get("origin") != settings.origin:
+        raise HTTPException(403, "Invalid origin")
+    try:
+        return await store.save_agent_asset(body.model_dump())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+
+
+@app.patch("/api/agent-assets/{asset_id}", dependencies=[Depends(authorize)])
+async def update_agent_asset(asset_id: str, body: AgentProfile, request: Request) -> dict:
+    if request.headers.get("origin") != settings.origin:
+        raise HTTPException(403, "Invalid origin")
+    try:
+        return await store.save_agent_asset(body.model_dump(), asset_id)
+    except ValueError:
+        raise HTTPException(404, "Editable agent asset not found") from None
+
+
+@app.delete("/api/agent-assets/{asset_id}", dependencies=[Depends(authorize)])
+async def delete_agent_asset(asset_id: str, request: Request) -> dict:
+    if request.headers.get("origin") != settings.origin:
+        raise HTTPException(403, "Invalid origin")
+    if not await store.delete_agent_asset(asset_id):
+        raise HTTPException(404, "Deletable agent asset not found")
+    return {"deleted": asset_id}
+
+
 @app.get("/api/sessions", dependencies=[Depends(authorize)])
 async def sessions() -> list:
-    return await store.query("SELECT * FROM sessions ORDER BY started DESC LIMIT 50")
+    return await store.session_records(100)
 
 
 @app.get("/api/sessions/{session_id}", dependencies=[Depends(authorize)])
 async def session_detail(session_id: str) -> dict:
-    rows = await store.query("SELECT * FROM sessions WHERE id=?", (session_id,))
-    if not rows:
+    result = await store.session_record(session_id)
+    if result is None:
         raise HTTPException(404, "Session not found")
-    events = await store.query(
-        "SELECT * FROM events WHERE session_id=? ORDER BY id LIMIT 1000", (session_id,)
-    )
-    return {"session": rows[0], "events": [{**e, "data": json.loads(e["data"])} for e in events]}
+    return result
+
+
+@app.get("/api/operations", dependencies=[Depends(authorize)])
+async def operations() -> dict:
+    return await store.operations_report()
 
 
 @app.get("/api/analytics", dependencies=[Depends(authorize)])
@@ -216,7 +285,22 @@ async def websocket(websocket: WebSocket) -> None:
         async with send_lock:
             await asyncio.wait_for(websocket.send_json(data), 5)
 
-    session = Session(settings, store, models, provider, send)
+    language = websocket.query_params.get("language", settings.language)
+    if language not in (
+        ("en-IN", "hi-IN", "hinglish") if settings.provider == "sarvam" else ("en-IN",)
+    ):
+        active.discard(reservation)
+        await websocket.close(code=1008, reason="Unsupported session language")
+        return
+    asset_id = websocket.query_params.get("agent_asset", "warehouse")
+    agent_asset = await store.agent_asset(asset_id) if len(asset_id) <= 64 else None
+    if agent_asset is None:
+        active.discard(reservation)
+        await websocket.close(code=1008, reason="Agent asset not found")
+        return
+    session = Session(
+        settings, store, models, provider, send, language=language, agent_asset=agent_asset
+    )
     active.discard(reservation)
     active.add(session.id)
     queue: asyncio.Queue[bytes | dict[str, Any]] = asyncio.Queue(maxsize=32)

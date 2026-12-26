@@ -1,0 +1,126 @@
+/* Illustrated panel framing; original generated backgrounds live behind
+   opaque product previews. No text or controls are painted onto the art. */
+.landing-light .editorial-stage{position:relative;isolation:isolate;overflow:visible}
+.landing-light .editorial-backdrop{position:absolute;pointer-events:none;z-index:-1;user-select:none;overflow:visible}
+.landing-light .editorial-backdrop img{display:block;width:100%;height:auto;object-fit:contain;mix-blend-mode:normal}
+.landing-light .editorial-stage-engine{margin-bottom:61px}
+.landing-light .editorial-backdrop-engine{width:calc(100% + 62px);right:-32px;bottom:-65px}
+.landing-light .editorial-stage-metrics{margin-bottom:62px}
+.landing-light .editorial-backdrop-metrics{width:calc(100% + 70px);left:-35px;bottom:-62px}
+.landing-light .editorial-stage-features{margin-bottom:61px}
+.landing-light .editorial-backdrop-features{width:calc(100% + 72px);right:-36px;bottom:-64px}
+.landing-light .editorial-stage-use-cases{margin-bottom:115px}
+.landing-light .editorial-backdrop-use-cases{width:calc(100% + 72px);left:-23px;bottom:-74px}
+.landing-light .editorial-cable-fox{position:absolute;z-index:4;top:calc(100% - 1px);left:33%;width:83px;pointer-events:none;transform-origin:50% 0}
+.landing-light .editorial-cable-fox img{display:block;width:100%;height:auto;object-fit:contain}
+.landing-light .use-case-editorial{padding-top:54px}
+.landing-light .use-case-editorial .gallery-intro{align-items:end;margin-bottom:24px}
+.landing-light .use-case-editorial .use-case-intro-right{display:flex;flex-direction:column;align-items:flex-start;gap:13px;max-width:420px}
+.landing-light .use-case-intro-right p{font-size:14px;line-height:1.6;color:#525250;margin:0}
+.landing-light .role-editorial-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px}
+.landing-light .role-editorial-card{display:flex;flex-direction:column;min-width:0;position:relative;background:#fff;border:1.5px solid #222!important;border-radius:2px;overflow:hidden}
+.landing-light .role-editorial-maintenance{grid-column:span 5}
+.landing-light .role-editorial-reception{grid-column:span 4}
+.landing-light .role-editorial-support{grid-column:span 3}
+.landing-light .role-panel-visual{display:flex;align-items:flex-end;justify-content:center;min-height:230px;padding:19px 17px 0;background:#f4f4f2;border-bottom:1px solid #e1dfda!important;overflow:hidden;flex:1 0 auto}
+.landing-light .role-panel-maintenance{background:radial-gradient(#aaa9a431 .8px,transparent .8px) 0 0/12px 12px,#f5f4f1}
+.landing-light .role-panel-reception{background:#f1f2f1}
+.landing-light .role-panel-support{background:#f4f3f0}
+.landing-light .role-preview-window{width:100%;align-self:stretch;min-width:0;max-width:440px;border:1.5px solid #282827!important;border-bottom:0!important;border-radius:11px 11px 0 0;background:#fff;box-shadow:2px 0 0 #1111;overflow:hidden}
+.landing-light .role-preview-top{display:flex;align-items:center;gap:7px;padding:10px 11px;min-height:38px;background:#fafaf9;border-bottom:1px solid #e5e4e1!important}
+.landing-light .role-preview-top img{width:21px;height:21px;flex:none}
+.landing-light .role-preview-top strong{font-size:12px;font-weight:550;line-height:1.3;color:#272727}
+.landing-light .role-preview-top small{margin-left:auto;font-size:10px;font-weight:400;color:#747474}
+.landing-light .role-preview-body{display:flex;flex-direction:column;gap:8px;padding:12px 11px}
+.landing-light .role-message{display:flex;align-items:flex-start;gap:7px;font-size:12px;line-height:1.45;border-radius:6px;padding:9px 10px}
+.landing-light .role-message svg{flex:none;margin-top:2px}
+.landing-light .role-message.spoken{background:#eaf0f6;color:#303c4e}
+.landing-light .role-message.spoken svg{color:#4a84bc}
+.landing-light .role-message.answer{background:#f0f0ed;color:#292929}
+.landing-light .role-message.answer svg{color:#5d6664}
+.landing-light .role-tool-result{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:7px 8px;font-size:11px;border:1px solid #dcdcd8!important;border-radius:5px;color:#474747}
+.landing-light .role-tool-result>span,.landing-light .role-tool-result>small{display:flex;align-items:center;gap:5px}
+.landing-light .role-tool-result small{color:#367451;font-size:10px}
+.landing-light .role-approval-strip{display:flex;align-items:center;gap:6px;padding:7px 9px;border-radius:5px;background:#fbf2e2;color:#6f5228;font-size:11px}
+.landing-light .role-approval-strip>span{margin-left:auto;white-space:nowrap;font-weight:540;font-size:10px}
+.landing-light .role-context-tag{color:#48725d;font-size:11px;line-height:1.4;display:flex;align-items:flex-start;gap:5px;padding:0 3px}
+.landing-light .role-context-tag svg{flex:none;margin-top:1px}
+.landing-light .role-editorial-caption{display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:18px 19px 19px;flex:0 0 auto;min-height:175px;background:#fff}
+.landing-light .role-editorial-caption .landing-role-index{display:flex;align-items:center;gap:6px;color:#61615f;font-size:10px;line-height:1.35}
+.landing-light .role-editorial-caption h3{font-size:clamp(16px,1.8vw,22px);letter-spacing:-.024em;font-weight:620;line-height:1.22;color:#161616;margin:0}
+.landing-light .role-editorial-caption p{font-size:13px;line-height:1.6;color:#535350;margin:0}
+.landing-light .role-editorial-caption>a{display:inline-flex;align-items:center;gap:5px;color:#222;font-weight:550;font-size:12px;margin-top:auto;line-height:1.4;transition:color .15s}
+.landing-light .role-editorial-caption>a svg{flex:none}
+.landing-light .role-editorial-caption>a:hover{text-decoration:underline;text-underline-offset:3px;color:#806842}
+.landing-light .use-case-editorial .landing-role-note{margin-top:16px;max-width:880px}
+.landing-light .editorial-stage-features .landing-capability-card,.landing-light .editorial-stage-metrics .metric-story-panel{background:#fff}
+.landing-light .editorial-stage-engine .engine-showcase{background:#f6f5f2}
+@media(prefers-reduced-motion:no-preference){
+ .landing-light .editorial-cable-fox:hover{animation:editorial-cable-sway .65s ease-in-out both}
+ @keyframes editorial-cable-sway{0%,100%{transform:rotate(0)}35%{transform:rotate(5deg)}68%{transform:rotate(-3deg)}}
+}
+@media(max-width:1000px) and (min-width:761px){
+ .landing-light .role-editorial-grid{gap:14px}
+ .landing-light .role-editorial-maintenance{grid-column:span 5}
+ .landing-light .role-editorial-reception{grid-column:span 4}
+ .landing-light .role-editorial-support{grid-column:span 3}
+ .landing-light .role-panel-visual{padding:13px 10px 0;min-height:244px}
+ .landing-light .role-editorial-caption{padding:14px;min-height:190px}
+ .landing-light .role-editorial-caption h3{font-size:18px}
+ .landing-light .role-preview-top{padding:9px 7px;gap:4px}
+ .landing-light .role-preview-top strong{font-size:10px}
+ .landing-light .role-preview-top small{font-size:9px}
+ .landing-light .role-preview-body{padding:9px 7px}
+ .landing-light .role-message{padding:8px 7px;font-size:11px}
+ .landing-light .role-editorial-support .role-message svg{display:none}
+ .landing-light .editorial-backdrop{max-width:calc(100% + 48px)}
+}
+@media(max-width:760px){
+ .landing-light .editorial-stage-engine{margin-bottom:42px}
+ .landing-light .editorial-stage-metrics,.landing-light .editorial-stage-features{margin-bottom:38px}
+ .landing-light .editorial-backdrop-engine{width:calc(100% + 18px);right:-9px;bottom:-42px}
+ .landing-light .editorial-backdrop-metrics{width:calc(100% + 18px);left:-9px;bottom:-37px}
+ .landing-light .editorial-backdrop-features{width:calc(100% + 18px);right:-9px;bottom:-38px}
+ .landing-light .use-case-editorial{padding-top:34px}
+ .landing-light .use-case-editorial .gallery-intro{gap:10px;margin-bottom:19px}
+ .landing-light .use-case-intro-right{gap:9px}
+ .landing-light .role-editorial-grid{grid-template-columns:minmax(0,1fr);gap:15px}
+ .landing-light .role-editorial-card{grid-column:1}
+ .landing-light .role-panel-visual{padding:14px 12px 0;min-height:204px}
+ .landing-light .role-editorial-caption{padding:15px;min-height:0}
+ .landing-light .role-editorial-caption h3{font-size:20px}
+ .landing-light .role-editorial-caption>a{margin-top:3px}
+ .landing-light .editorial-stage-use-cases{margin-bottom:94px}
+ .landing-light .editorial-backdrop-use-cases{width:calc(100% + 22px);left:-11px;bottom:-39px}
+ .landing-light .editorial-cable-fox{width:65px;left:auto;right:18%}
+ .landing-light .use-case-editorial .landing-role-note{margin-top:9px}
+}
+@media(max-width:360px){
+ .landing-light .role-panel-visual{padding:11px 9px 0}
+ .landing-light .role-preview-body{padding:10px 8px}
+ .landing-light .role-editorial-caption{padding:14px}
+}
+
+/* Equalize the visual/caption boundaries and reserve real space below the
+   cable-hanging mascot. The card heights remain content-aware on phones. */
+@media(min-width:1001px){
+ .landing-light .role-panel-visual{min-height:220px;height:220px;flex:0 0 220px}
+ .landing-light .role-editorial-caption{flex:1 0 auto;min-height:205px}
+ .landing-light .editorial-stage-use-cases{margin-bottom:147px}
+}
+@media(min-width:761px) and (max-width:1000px){
+ .landing-light .role-editorial-maintenance,.landing-light .role-editorial-reception{grid-column:span 6}
+ .landing-light .role-editorial-support{grid-column:span 12}
+ .landing-light .role-panel-visual{min-height:220px;height:220px;flex:0 0 220px}
+ .landing-light .role-editorial-support .role-panel-visual{min-height:185px;height:auto;flex:0 0 auto}
+ .landing-light .role-editorial-caption{flex:1 0 auto;min-height:165px}
+ .landing-light .role-editorial-support .role-editorial-caption{min-height:0}
+ .landing-light .role-editorial-support .role-preview-window{max-width:520px}
+ .landing-light .role-preview-top strong{font-size:12px}
+ .landing-light .role-preview-body{padding:12px}
+ .landing-light .role-editorial-support .role-message svg{display:block}
+ .landing-light .editorial-stage-use-cases{margin-bottom:147px}
+}
+@media(max-width:760px){
+ .landing-light .editorial-stage-use-cases{margin-bottom:110px}
+}

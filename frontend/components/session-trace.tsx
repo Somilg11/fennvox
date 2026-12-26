@@ -10,6 +10,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
+import { FennMascot } from "./ui/fenn-mascot";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/affect-button";
 import { duration, exportJson } from "./operations-data";
@@ -86,9 +87,7 @@ export function SessionTrace({
         </Button>
       </div>
       {!sessionId ? (
-        <p className="trace-empty">
-          Select a session to inspect its recorded handoffs.
-        </p>
+        <div className="trace-empty mascot-trace-empty"><FennMascot size={48} expression="searching"/>Select a session to inspect its recorded handoffs.</div>
       ) : (
         <div className="trace-layout">
           <div className="trace-board">
@@ -139,9 +138,7 @@ export function SessionTrace({
                 </button>
               ))}
               {!rows.length && (
-                <p className="trace-empty">
-                  This session has no recorded workflow events.
-                </p>
+                <div className="trace-empty mascot-trace-empty"><FennMascot size={45} expression="no-results"/>This session has no recorded workflow events.</div>
               )}
             </div>
           </div>

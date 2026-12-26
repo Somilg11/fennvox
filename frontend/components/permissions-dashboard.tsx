@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { Select } from "@/components/ui/select";
+import { FennMascot } from "./ui/fenn-mascot";
 import { RemoteState } from "./remote-state";
 import { API } from "@/lib/use-voice";
 import { Badge } from "@/components/ui/badge";
@@ -128,13 +129,13 @@ export function PermissionsDashboard() {
         </Button>
       </div>
       {(error || saveError) && (
-        <p role="alert" className="operations-error">
-          {saveError || error}
+        <p role="alert" className="operations-error mascot-inline-notice">
+          <FennMascot size={34} expression="alert"/>{saveError || error}
         </p>
       )}
       {notice && (
-        <p className="operations-notice" role="status">
-          <Check size={14} />
+        <p className="operations-notice mascot-inline-notice" role="status">
+          <FennMascot size={35} expression="saved"/>
           {notice}
         </p>
       )}
@@ -336,10 +337,7 @@ export function PermissionsDashboard() {
                   </article>
                 ))
               ) : (
-                <p className="muted">
-                  No policy changes recorded. Default policy asks before
-                  creating tickets.
-                </p>
+                <div className="policy-mascot-empty"><FennMascot size={50} expression="locked"/><p className="muted">No policy changes recorded. Default policy asks before creating tickets.</p></div>
               )}
             </div>
           </div>

@@ -1,5 +1,6 @@
 "use client";
 import { Select } from "@/components/ui/select";
+import { FennMascot } from "./ui/fenn-mascot";
 import { RemoteState } from "./remote-state";
 import { useState } from "react";
 import {
@@ -24,6 +25,7 @@ export function UsageDashboard({ previewData }: { previewData?: Usage } = {}) {
   return previewData ? (
     <UsageContent
       data={previewData}
+      preview
       days={days}
       setDays={setDays}
       error={null}
@@ -49,7 +51,9 @@ function UsageContent({
   setDays,
   error,
   reload,
+  preview = false,
 }: {
+  preview?: boolean;
   data: Usage | null;
   days: number;
   setDays: (days: number) => void;
@@ -212,9 +216,7 @@ function UsageContent({
                   </text>
                 </svg>
                 {current && !current.totals.turns && (
-                  <span className="plot-empty">
-                    Usage appears after a conversation turn
-                  </span>
+                  <span className="plot-empty mascot-plot-empty"><FennMascot size={49} expression="ready"/> Usage appears after a conversation turn</span>
                 )}
               </div>
             </div>
@@ -319,7 +321,7 @@ function UsageContent({
                 {current?.records.map((row) => (
                   <tr key={row.id}>
                     <td title={row.at}>
-                      {new Date(row.at).toLocaleTimeString([], {
+                      {preview ? new Date(row.at).toISOString().slice(11, 16) + " UTC" : new Date(row.at).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
@@ -435,7 +437,7 @@ function UsageContent({
             <small className="muted">
               Ledger started{" "}
               {current
-                ? new Date(current.coverage_started_at).toLocaleDateString()
+                ? preview ? new Date(current.coverage_started_at).toISOString().slice(0, 10) : new Date(current.coverage_started_at).toLocaleDateString()
                 : "···"}
             </small>
           </div>

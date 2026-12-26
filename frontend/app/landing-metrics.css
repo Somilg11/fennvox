@@ -1,0 +1,180 @@
+/* Metrics is an editorial grid of deliberately framed product close-ups, not
+   miniature dashboard cards. Data and UI labels remain illustrative. */
+.landing-light .metrics-editorial{padding-top:66px;padding-bottom:8px}
+.landing-light .metric-editorial-intro{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,.68fr);align-items:end;gap:30px;margin-bottom:24px}
+.landing-light .metric-editorial-intro .use-case-kicker{font-size:11px;letter-spacing:.075em;font-weight:500;text-transform:uppercase}
+.landing-light .metric-editorial-intro h2{font-size:clamp(32px,3.75vw,49px);line-height:1.1;font-weight:620;letter-spacing:-.043em;margin:12px 0 0;color:#171717}
+.landing-light .metric-editorial-intro-side{display:flex;flex-direction:column;align-items:flex-end;gap:13px}
+.landing-light .metric-editorial-intro-side p{font-size:14px;line-height:1.6;max-width:380px;width:100%;color:#525250;margin:0}
+.landing-light .metric-editorial-intro-side a{align-self:flex-start;min-height:36px}
+.landing-light .metric-example-label{font-size:11px;letter-spacing:.015em;color:#666;display:flex;gap:7px;align-items:center;margin:0 0 15px}
+.landing-light .metric-example-label>span{width:7px;height:7px;background:#b29368;border-radius:50%;flex:none}
+.landing-light .metric-story-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:17px 18px;position:relative}
+.landing-light .metric-story-panel{display:flex;flex-direction:column;min-width:0;position:relative;border:1.5px solid #20201f!important;background:#fff;border-radius:2px;isolation:isolate}
+.landing-light .metric-story-quality{grid-column:span 7}
+.landing-light .metric-story-usage{grid-column:span 5}
+.landing-light .metric-story-history{grid-column:span 5}
+.landing-light .metric-story-tools{grid-column:span 4}
+.landing-light .metric-story-policy{grid-column:span 3}
+.landing-light .metric-story-visual{position:relative;background:#f4f4f2;display:flex;align-items:flex-end;justify-content:center;padding:24px 24px 0;min-height:275px;overflow:hidden;border-bottom:1px solid #e6e4df!important}
+.landing-light .metric-story-quality .metric-story-visual{background:radial-gradient(#a6a5a130 .8px,transparent .8px) 0 0/11px 11px,#f5f5f3}
+.landing-light .metric-story-usage .metric-story-visual{background:#f0f1f2}
+.landing-light .metric-story-panel:nth-child(n+3) .metric-story-visual{min-height:214px;padding:16px 16px 0}
+.landing-light .metric-story-tools .metric-story-visual{background:#f4f3f0}
+.landing-light .metric-story-policy .metric-story-visual{background:#f3f4f0}
+.landing-light .metric-story-window{width:100%;min-width:0;max-width:640px;background:#fff;box-shadow:2px 0 0 #1818180d;border:1.5px solid #282827!important;border-bottom:none!important;border-radius:12px 12px 0 0;overflow:hidden}
+.landing-light .metric-window-top{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#252525;background:#fafaf9;padding:10px 13px;min-height:36px;border-bottom:1px solid #e0e0de!important;font-weight:540;font-size:12px}
+.landing-light .metric-window-top>span{display:flex;align-items:center;gap:7px;min-width:0}
+.landing-light .metric-window-top svg{flex:none;color:#54585b}
+.landing-light .metric-window-top>small{font-size:10px;font-weight:400;color:#777;white-space:nowrap}
+.landing-light .metric-quality-content{padding:15px 16px 8px}
+.landing-light .metric-quality-statline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:20px}
+.landing-light .metric-quality-statline>div{display:flex;flex-direction:column;gap:6px;min-width:0}
+.landing-light .metric-quality-statline>div+div{padding-left:12px;border-left:1px solid #e8e7e3!important}
+.landing-light .metric-quality-statline small{color:#656562;font-size:11px;line-height:1.3}
+.landing-light .metric-quality-statline strong{font-size:clamp(21px,2.35vw,30px);font-weight:560;line-height:1.08;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.landing-light .metric-quality-statline em{font-size:12px;font-weight:400;color:#666;font-style:normal}
+.landing-light .metric-chart-title{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:550;color:#383838;gap:8px;margin-bottom:10px}
+.landing-light .metric-chart-title small{color:#737371;font-weight:400;font-size:10px}
+.landing-light .metric-bars{height:104px;display:grid;grid-template-columns:repeat(14,minmax(0,1fr));align-items:end;gap:5px;border-bottom:1px solid #e4e4e2!important;background:repeating-linear-gradient(to bottom,transparent 0,transparent 33px,#efefed 33px,#efefed 34px)}
+.landing-light .metric-bar-item{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0;gap:3px;padding-top:12px}
+.landing-light .metric-bar-item span{font-size:9px;color:#626262}
+.landing-light .metric-bar-item i{display:block;width:76%;max-width:30px;background:#4c86ca;border-radius:3px 3px 0 0;min-height:2px;flex-shrink:1;transform-origin:bottom}
+.landing-light .metric-bar-item:nth-child(5n) i{background:#93b6dc}
+.landing-light .metric-chart-axis{display:flex;justify-content:space-between;gap:6px;align-items:center;color:#737371;font-size:10px;line-height:1.5;padding-top:5px}
+.landing-light .metric-usage-content{padding:15px 14px 11px}
+.landing-light .metric-usage-total,.landing-light .metric-tools-total{display:flex;gap:7px;align-items:baseline;flex-wrap:wrap}
+.landing-light .metric-usage-total strong,.landing-light .metric-tools-total strong{font-size:32px;letter-spacing:-.04em;font-weight:560;line-height:1.15}
+.landing-light .metric-usage-total>span,.landing-light .metric-tools-total>span{font-size:12px;color:#626262}
+.landing-light .metric-usage-total>small{font-size:10px;padding:4px 6px;color:#467aa2;background:#eaf0f5;border-radius:10px;margin-left:3px;white-space:nowrap}
+.landing-light .metric-usage-chart{margin-top:12px}
+.landing-light .metric-usage-chart svg{display:block;height:135px;width:100%;overflow:visible}
+.landing-light .metric-usage-breakdown{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:12px;font-size:10px;color:#636363}
+.landing-light .metric-usage-breakdown span{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.landing-light .metric-usage-breakdown i{height:7px;width:7px;border-radius:2px;background:#398bcc}
+.landing-light .metric-usage-breakdown span:nth-child(2) i{background:#a8c7e6}
+.landing-light .metric-history-content{padding:5px 12px 10px}
+.landing-light .metric-history-row{display:grid;grid-template-columns:25px minmax(0,1fr) auto;gap:9px;align-items:center;min-height:49px;border-bottom:1px solid #e6e6e3!important;padding:7px 0}
+.landing-light .metric-history-row:last-child{border-bottom:0!important}
+.landing-light .metric-row-icon{width:25px;height:25px;display:grid;place-items:center;background:#eceeec;color:#5b6970;border-radius:5px}
+.landing-light .metric-history-row>span:nth-child(2){display:flex;flex-direction:column;gap:3px;min-width:0}
+.landing-light .metric-history-row strong{font-size:12px;font-weight:540;line-height:1.4}
+.landing-light .metric-history-row small{font-size:10px;color:#666;line-height:1.35}
+.landing-light .metric-history-time{font-variant-numeric:tabular-nums;white-space:nowrap}
+.landing-light .metric-tools-content{padding:12px 14px}
+.landing-light .metric-tools-total{margin-bottom:11px}
+.landing-light .metric-tools-total strong{font-size:24px}
+.landing-light .metric-tool-row{display:flex;flex-direction:column;gap:4px;margin-top:7px}
+.landing-light .metric-tool-row>span{font-size:10px;display:flex;justify-content:space-between;gap:7px;line-height:1.3;color:#4a4b4a}
+.landing-light .metric-tool-row b{font-weight:550;color:#202020;font-variant-numeric:tabular-nums}
+.landing-light .metric-tool-row>div{height:5px;background:#eeede9;border-radius:3px;overflow:hidden}
+.landing-light .metric-tool-row i{height:100%;display:block;border-radius:3px;transform-origin:left}
+.landing-light .metric-policy-content{padding:4px 9px 6px}
+.landing-light .metric-policy-row{display:flex;justify-content:space-between;align-items:center;gap:6px;border-bottom:1px solid #e4e4df!important;padding:9px 2px;min-height:40px}
+.landing-light .metric-policy-row:last-child{border-bottom:0!important}
+.landing-light .metric-policy-row>span{display:flex;gap:5px;align-items:center;min-width:0;font-size:10px;line-height:1.3;color:#484848}
+.landing-light .metric-policy-row svg{color:#777;flex:none}
+.landing-light .metric-policy-row small{font-size:10px;color:#277353;font-weight:500;white-space:nowrap;flex:none}
+.landing-light .metric-policy-row small[data-confirmation=true]{color:#8a632e}
+.landing-light .metric-story-caption{display:flex;flex-direction:column;gap:6px;padding:18px 20px;flex:1}
+.landing-light .metric-story-caption h3{font-weight:620;font-size:20px;line-height:1.2;letter-spacing:-.024em;margin:0}
+.landing-light .metric-story-caption h3 a{display:inline-flex;align-items:center;gap:8px;color:#181818;transition:color .15s}
+.landing-light .metric-story-caption h3 a:hover{color:#62513a;text-decoration:underline;text-underline-offset:4px}
+.landing-light .metric-story-caption h3 svg{color:#777;flex:none}
+.landing-light .metric-story-caption p{font-size:13px;line-height:1.5;color:#50504e;margin:0;max-width:450px}
+.landing-light .metric-story-perch{position:absolute;right:14px;top:0;z-index:4;pointer-events:none}
+.landing-light .metric-story-perch .mascot-perch{position:absolute;right:0;bottom:-5px;width:45px;height:38px;overflow:visible}
+.landing-light .metric-story-perch .mascot-perch img{width:45px;height:38px;max-height:none}
+@media(min-width:761px){
+ .landing-light .metric-story-history .metric-story-caption,.landing-light .metric-story-tools .metric-story-caption,.landing-light .metric-story-policy .metric-story-caption{padding:16px 17px}
+ .landing-light .metric-story-panel:nth-child(n+3) .metric-story-caption h3{font-size:18px}
+}
+@media(max-width:1050px){
+ .landing-light .metric-story-panel:nth-child(n+3) .metric-story-visual{padding:13px 10px 0}
+ .landing-light .metric-story-visual{padding:18px 16px 0}
+ .landing-light .metric-policy-row svg{display:none}
+ .landing-light .metric-story-caption{padding:16px}
+}
+@media(max-width:760px){
+ .landing-light .metrics-editorial{padding-top:45px}
+ .landing-light .metric-editorial-intro{grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:20px}
+ .landing-light .metric-editorial-intro h2{font-size:clamp(30px,7.6vw,42px);margin-top:8px}
+ .landing-light .metric-editorial-intro-side{align-items:flex-start;gap:9px}
+ .landing-light .metric-editorial-intro-side p{font-size:14px;max-width:none}
+ .landing-light .metric-story-grid{grid-template-columns:minmax(0,1fr);gap:18px}
+ .landing-light .metric-story-panel{grid-column:1!important}
+ .landing-light .metric-story-visual{min-height:244px;padding:16px 11px 0}
+ .landing-light .metric-story-panel:nth-child(n+3) .metric-story-visual{min-height:200px;padding:14px 12px 0}
+ .landing-light .metric-story-caption{padding:15px 16px}
+ .landing-light .metric-story-caption h3{font-size:19px}
+ .landing-light .metric-story-perch{right:12px}
+ .landing-light .metric-quality-content{padding:12px 10px 8px}
+ .landing-light .metric-quality-statline{gap:7px;margin-bottom:16px}
+ .landing-light .metric-quality-statline>div+div{padding-left:7px}
+ .landing-light .metric-quality-statline small{font-size:10px}
+ .landing-light .metric-quality-statline strong{font-size:22px}
+ .landing-light .metric-bars{height:90px;gap:3px}
+ .landing-light .metric-bar-item span{font-size:8px}
+ .landing-light .metric-policy-row svg{display:block}
+ .landing-light .metric-policy-row>span{font-size:12px}
+ .landing-light .metric-history-row strong{font-size:13px}
+ .landing-light .metric-tool-row>span{font-size:11px}
+}
+@media(max-width:360px){
+ .landing-light .metric-story-visual{padding:12px 8px 0}
+ .landing-light .metric-window-top{padding:9px;font-size:11px}
+ .landing-light .metric-quality-statline{gap:4px}
+ .landing-light .metric-quality-statline>div+div{padding-left:5px}
+ .landing-light .metric-quality-statline strong{font-size:20px}
+ .landing-light .metric-quality-statline small{font-size:9px}
+ .landing-light .metric-usage-breakdown{gap:5px 8px;font-size:9px}
+}
+
+/* Mobile nav: a normal flat icon, subtly morphing into close. The collapsed
+   nav stays inert while the grid row animates, with reduced-motion support. */
+@media(max-width:760px){
+ .landing-light .fennvox-site-nav .landing-mobile-toggle{position:relative;display:grid;place-items:center;flex:none;margin-left:auto;width:40px;height:40px;color:#fff;background:transparent!important;border:0!important;border-radius:0;box-shadow:none!important;padding:0}
+ .landing-light .fennvox-site-nav .landing-mobile-toggle:hover{background:transparent!important;color:#ddd}
+ .landing-light .landing-mobile-toggle svg{grid-area:1/1;transition:opacity .18s ease,transform .22s cubic-bezier(.2,.75,.3,1)}
+ .landing-light .landing-mobile-toggle .mobile-menu-icon{opacity:1;transform:rotate(0)}
+ .landing-light .landing-mobile-toggle .mobile-close-icon{opacity:0;transform:rotate(-35deg)}
+ .landing-light .landing-mobile-toggle[aria-expanded=true] .mobile-menu-icon{opacity:0;transform:rotate(35deg)}
+ .landing-light .landing-mobile-toggle[aria-expanded=true] .mobile-close-icon{opacity:1;transform:rotate(0)}
+ .landing-light .fennvox-site-nav .landing-mobile-nav[data-open]{display:grid!important;grid-template-rows:0fr;opacity:0;visibility:hidden;padding:0!important;gap:0;width:100%;max-width:none;border:0!important;background:#111112;transition:grid-template-rows .25s cubic-bezier(.22,.8,.32,1),opacity .17s ease,visibility 0s linear .25s}
+ .landing-light .fennvox-site-nav .landing-mobile-nav[data-open=true]{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .25s cubic-bezier(.22,.8,.32,1),opacity .2s ease,visibility 0s}
+ .landing-light .landing-mobile-nav-inner{overflow:hidden;min-height:0}
+ .landing-light .landing-mobile-nav-menu{display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:6px 18px 16px}
+ .landing-light .landing-mobile-nav-menu>a{padding:11px 9px;color:#fff;font-size:14px;display:block;transition:color .15s,transform .15s}
+ .landing-light .landing-mobile-nav-menu>a:hover{color:#d3c1a4;transform:translateX(2px)}
+ .landing-light .landing-mobile-nav-menu>.landing-ink-button{margin-top:4px;width:100%;border-radius:6px}
+}
+@media(prefers-reduced-motion:reduce){
+ .landing-light .landing-mobile-toggle svg,.landing-light .fennvox-site-nav .landing-mobile-nav[data-open],.landing-light .landing-mobile-nav-menu>a{transition:none!important}
+}
+
+/* Keep the frames and captions aligned across each editorial row. */
+.landing-light .metric-story-grid{row-gap:32px}
+.landing-light .metric-story-caption{justify-content:flex-start;align-items:flex-start}
+@media(min-width:761px){
+ .landing-light .metric-story-visual{flex:1 0 auto}
+ .landing-light .metric-story-window{align-self:stretch}
+ .landing-light .metric-story-caption{min-height:105px;flex:0 0 auto}
+}
+@media(max-width:760px){.landing-light .metric-story-grid{row-gap:22px}.landing-light .metric-story-history{margin-top:10px}}
+@media(prefers-reduced-motion:no-preference){
+ .landing-light[data-scroll-motion=true] .metric-story-panel[data-revealed=true] .metric-bar-item i{animation:metric-bar-appear .42s cubic-bezier(.22,.75,.3,1) both}
+ .landing-light[data-scroll-motion=true] .metric-story-panel[data-revealed=true] .metric-tool-row i{animation:metric-track-appear .38s cubic-bezier(.22,.75,.3,1) both}
+ @keyframes metric-bar-appear{from{transform:scaleY(.3);opacity:.55}to{transform:scaleY(1);opacity:1}}
+ @keyframes metric-track-appear{from{transform:scaleX(.3);opacity:.55}to{transform:scaleX(1);opacity:1}}
+}
+@media(min-width:761px) and (max-width:1000px){
+ .landing-light .metric-story-history,.landing-light .metric-story-tools{grid-column:span 6}
+ .landing-light .metric-story-policy{grid-column:span 12}
+ .landing-light .metric-story-panel.metric-story-policy .metric-story-visual{min-height:0;padding:15px 20px 0;flex:0 0 auto}
+ .landing-light .metric-story-policy .metric-story-window{max-width:none}
+ .landing-light .metric-story-policy .metric-policy-content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 15px;padding:4px 12px}
+ .landing-light .metric-story-policy .metric-policy-row{min-height:42px}
+ .landing-light .metric-story-policy .metric-policy-row>span{font-size:11px}
+ .landing-light .metric-story-policy .metric-policy-row svg{display:block}
+ .landing-light .metric-story-policy .metric-story-caption{min-height:0}
+}

@@ -11,23 +11,24 @@ import {
   Box,
   ChartNoAxesCombined,
   ChevronRight,
-  Circle,
   Code2,
   History,
   Headphones,
   Layers3,
   Mic,
+  MessageSquare,
+  Send,
   Radio,
   Search,
-  RotateCcw,
+  LayoutDashboard,
   ShieldCheck,
-  Terminal,
   Ticket,
   Wrench,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FennMascot, MascotPeek, type MascotExpression } from "@/components/ui/fenn-mascot";
 import { Badge } from "@/components/ui/badge";
 import {
   AnalyticsDashboard,
@@ -37,9 +38,13 @@ import {
   EngineArchitecture,
   type EngineTab,
 } from "@/components/engine-architecture";
-import { SessionTrace, type TraceEvent } from "@/components/session-trace";
+import { SessionHistory } from "@/components/session-history";
+import { OperationsOverview } from "@/components/operations-overview";
+import { AgentAssets, type AgentAsset, type AgentCatalog } from "@/components/agent-assets";
 import { UsageDashboard } from "@/components/usage-dashboard";
 import { PermissionsDashboard } from "@/components/permissions-dashboard";
+import { Select } from "@/components/ui/select";
+import { languageOptions } from "@/lib/voice-language.mjs";
 import { Waveform } from "@/components/waveform";
 import {
   AgentIsland,
@@ -48,8 +53,10 @@ import {
   ToolCallCard,
 } from "@/components/voice-ui";
 import { VoiceOrb, VoiceCapture } from "@/components/voice-capture";
-import { api, useVoice, type Health, type Transcript } from "@/lib/use-voice";
+import { api, useVoice, type Health } from "@/lib/use-voice";
 type View =
+  | "overview"
+  | "assets"
   | "playground"
   | "history"
   | "analytics"
@@ -57,6 +64,8 @@ type View =
   | "permissions"
   | "architecture";
 const viewLabels: Record<View, string> = {
+  overview: "Operations overview",
+  assets: "Agent assets",
   playground: "Voice playground",
   history: "Session history",
   analytics: "Analytics",
@@ -65,21 +74,28 @@ const viewLabels: Record<View, string> = {
   architecture: "Engine architecture",
 };
 const viewDescriptions: Record<View, string> = {
+  overview: "From spoken reports to verified incidents and shift handover.",
+  assets: "Create and review reusable conversational contexts with Groq.",
   playground:
-    "Report an issue, review the details, create a maintenance ticket.",
+    "Select an agent asset, choose a language and start a conversation.",
   history: "Review transcripts and outcomes from your local sessions.",
   analytics: "Conversation activity, inference timing and grounded outcomes.",
   usage: "Provider-reported tokens, audio units and per-turn usage records.",
   permissions:
     "Control tool access and review the approval rules enforced by the server.",
-  architecture: "Local speech models. Async orchestration. Grounded actions.",
+  architecture: "Speech and language models, async orchestration, grounded actions.",
 };
-type SavedSession = {
-  id: string;
-  started: string;
-  ended: string | null;
-  provider: string;
-  model: string;
+// Every page has a different low-key, decorative peek. Critical states still
+// use the explicit labelled empty-state component.
+const pagePeek: Record<View, {expression: MascotExpression; side: "left" | "right"; delay: number}> = {
+  overview: {expression:"welcome",side:"right",delay:0.8},
+  assets: {expression:"working",side:"left",delay:1.5},
+  playground: {expression:"ready",side:"right",delay:1.1},
+  history: {expression:"searching",side:"left",delay:2.0},
+  analytics: {expression:"working",side:"right",delay:1.7},
+  usage: {expression:"update",side:"left",delay:1.3},
+  permissions: {expression:"locked",side:"right",delay:0.9},
+  architecture: {expression:"working",side:"left",delay:1.8},
 };
 type Asset = {
   asset_id: string;
@@ -88,6 +104,8 @@ type Asset = {
   status: string;
 };
 const nav = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "assets", label: "Agent assets", icon: Box },
   { id: "playground", label: "Voice playground", icon: AudioLines },
   { id: "history", label: "Session history", icon: History },
   { id: "analytics", label: "Analytics", icon: ChartNoAxesCombined },
@@ -97,19 +115,17 @@ const nav = [
 const time = (at: string) =>
   new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 function Empty({
-  icon: Icon,
   title,
   text,
+  expression = "no-results",
 }: {
-  icon: typeof AudioLines;
   title: string;
   text: string;
+  expression?: MascotExpression;
 }) {
   return (
     <div className="empty">
-      <div className="empty-icon">
-        <Icon size={19} strokeWidth={1.5} />
-      </div>
+      <FennMascot size={53} expression={expression}/>
       <p>{title}</p>
       <span>{text}</span>
     </div>
@@ -117,7 +133,7 @@ function Empty({
 }
 export default function Home() {
   const voice = useVoice();
-  const [view, setView] = useState<View>("playground");
+  const [view, setView] = useState<View>("overview");
   const [architectureTab, setArchitectureTab] = useState<EngineTab>("topology");
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("view");
@@ -133,19 +149,32 @@ export default function Home() {
   const [health, setHealth] = useState<Health | null>(null);
   const [backendError, setBackendError] = useState<string | null>(null);
   const [assets, setAssets] = useState<Asset[]>([]);
-  const [sessions, setSessions] = useState<SavedSession[]>([]);
+  const [agentAssets,setAgentAssets] = useState<AgentAsset[]>([]);
+  const [catalogRevision,setCatalogRevision] = useState(0);
+  useEffect(()=>{
+    let active=true;
+    api<AgentCatalog>("agent-assets").then(data=>{if(active)setAgentAssets(data.assets)}).catch(()=>{});
+    return ()=>{active=false};
+  },[catalogRevision]);
+  const selectedAgent=agentAssets.find(asset=>asset.id===voice.agentAssetId);
+  const maintenance=voice.agentAssetId==="warehouse";
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
-  const [traceEvents, setTraceEvents] = useState<TraceEvent[]>([]);
-  const sessionRequest = useRef(0);
-  const [savedTranscript, setSavedTranscript] = useState<Transcript[]>([]);
   const [text, setText] = useState("");
   const [assetSearch, setAssetSearch] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const [confirming, setConfirming] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const transcriptEnd = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLInputElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0, behavior: "instant" });
+  }, [view]);
+  const starterPrompts = maintenance
+    ? ["Conveyor CV-04 is making a grinding noise.", "Are there existing tickets for AC-07?"]
+    : ["What can you help me with?", "What details should I provide?"];
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
@@ -189,12 +218,6 @@ export default function Home() {
     };
   }, []);
   useEffect(() => {
-    if (view === "history")
-      api<SavedSession[]>("sessions")
-        .then(setSessions)
-        .catch(() =>
-          setBackendError("Could not load session history. Check the backend."),
-        );
     if (view === "analytics")
       api<Analytics>("analytics")
         .then((value) => {
@@ -243,36 +266,13 @@ export default function Home() {
     const timer = setTimeout(() => setConfirming(false), 0);
     return () => clearTimeout(timer);
   }, [voice.draft, voice.ticket, voice.error]);
-  async function openSession(id: string) {
-    setSelectedSession(id);
-    setTraceEvents([]);
-    setSavedTranscript([]);
-    const request = ++sessionRequest.current;
-    try {
-      const detail = await api<{ events: TraceEvent[] }>(`sessions/${id}`);
-      if (request !== sessionRequest.current) return;
-      setTraceEvents(detail.events);
-      setSavedTranscript(
-        detail.events
-          .filter((e) => e.kind === "transcript")
-          .map((e) => ({
-            role: String(e.data.role),
-            text: String(e.data.text),
-            at: e.at,
-          })),
-      );
-    } catch {
-      if (request === sessionRequest.current)
-        setBackendError("Could not load this session.");
-    }
-  }
   const issueError =
     voice.error ||
     backendError ||
     (health && !health.ready
       ? !health.models_ready
         ? health.model_error ||
-          "Local models are warming up. Voice capture becomes available when ready."
+          "Speech services are not ready. Check the server configuration."
         : "Configure your provider key in .env, then restart the backend."
       : null);
   const latestTool = voice.tools.filter((t) => t.status !== "running");
@@ -285,13 +285,13 @@ export default function Home() {
     <div className="app-shell">
       <aside className="sidebar">
         <Link className="brand" href="/" aria-label="fennvox home">
-          <Image src="/logo.png" width={42} height={42} alt="Fennec fox logo" />
+          <Image src="/brand/fennvox-mark.png" unoptimized width={42} height={42} alt="Fennec fox logo" />
           <span>
             fennvox<span className="brand-dot">.</span>
           </span>
         </Link>
         <div className="sidebar-workspace">
-          <span>Warehouse demo</span>
+          <span>Agent workspace</span>
           <Badge>Local</Badge>
         </div>
         <label className="sidebar-search">
@@ -302,6 +302,7 @@ export default function Home() {
             onChange={(event) => {
               setAssetSearch(event.target.value);
               setView("playground");
+              voice.setAgentAsset("warehouse");
             }}
             placeholder="Find equipment…"
             aria-label="Find equipment by name or asset ID"
@@ -314,7 +315,7 @@ export default function Home() {
             <button
               key={n.id}
               aria-current={view === n.id ? "page" : undefined}
-              onClick={() => setView(n.id)}
+              onClick={() => { if (n.id === "history") setSelectedSession(null); setView(n.id); }}
               className={`nav-item ${view === n.id ? "selected" : ""}`}
             >
               <n.icon size={17} />
@@ -341,8 +342,8 @@ export default function Home() {
           <div className="privacy">
             <ShieldCheck size={14} />
             <span>
-              Audio stays on your device
-              <small>Transcripts sent to your LLM provider</small>
+              {health?.speech_backend === "sarvam" ? "Audio processed by Sarvam" : "Speech processed locally"}
+              <small>{health?.speech_backend === "sarvam" ? "Speech and transcripts sent to Sarvam. No local raw-audio storage." : "Transcripts sent to your LLM provider"}</small>
             </span>
           </div>
           <div className="profile">
@@ -376,19 +377,24 @@ export default function Home() {
             </span>
           </div>
         </header>
-        <main className="playground-main">
+        <main className="playground-main" ref={mainRef}>
           <div className="page-heading">
             <div>
               <h1>{viewLabels[view]}</h1>
               <p>{viewDescriptions[view]}</p>
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setShowHelp(!showHelp)}
-            >
-              <BookOpen size={14} /> Demo guide
-            </Button>
+            <div className="page-heading-actions">
+              <span className="mascot-anchor workspace-guide-anchor">
+                <MascotPeek key={view} {...pagePeek[view]}/>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setShowHelp(!showHelp)}
+              >
+                <BookOpen size={14} /> Demo guide
+              </Button>
+              </span>
+            </div>
           </div>
           {showHelp && (
             <Card className="guide">
@@ -416,7 +422,7 @@ export default function Home() {
           )}
           {issueError && view === "playground" && (
             <div className="notice" role="alert">
-              <Circle size={14} />
+              <FennMascot size={33} expression={backendError?"offline":"alert"}/>
               <span>{issueError}</span>
               <button
                 aria-label="Show setup guide"
@@ -428,7 +434,7 @@ export default function Home() {
           )}
           {view === "playground" && (
             <>
-              <div className="workspace-facts">
+              <div className="workspace-facts playground-facts">
                 <div>
                   <span
                     className={`dot ${health?.provider_ready ? "green" : ""}`}
@@ -441,7 +447,7 @@ export default function Home() {
                   <Headphones size={14} />
                   <span>Speech models</span>
                   <strong>
-                    {health?.models_ready ? "Ready" : "Setup needed"}
+                    {health?.speech_backend === "sarvam" ? "Sarvam cloud" : health?.models_ready ? "Ready" : "Setup needed"}
                   </strong>
                 </div>
                 <div>
@@ -451,11 +457,16 @@ export default function Home() {
                 </div>
                 <div>
                   <Box size={14} />
-                  <span>Equipment</span>
-                  <strong>{assets.length} records</strong>
+                  <span>{maintenance?"Equipment":"Agent context"}</span>
+                  <strong>{maintenance?`${assets.length} records`:selectedAgent?.name || "Selected asset"}</strong>
                 </div>
               </div>
-              <div className="playground-grid">
+              <div className="agent-selection">
+                <div className="agent-selection-copy"><span className="agent-selection-icon"><Box size={18}/></span><div><span className="section-label">Active agent asset</span><p>{selectedAgent?.purpose || "Use verified warehouse records, or select one of your own agent contexts."}</p></div></div>
+                <Select aria-label="Agent asset" value={voice.agentAssetId} options={agentAssets.length?agentAssets.map(asset=>({value:asset.id,label:asset.name})):[{value:"warehouse",label:"Warehouse maintenance"}]} onValueChange={id=>{voice.setAgentAsset(id);setText("");}} disabled={voice.connected||voice.state==="connecting"}/>
+                <Button variant="ghost" size="sm" onClick={()=>setView("assets")}>Manage assets <ArrowRight size={13}/></Button>
+              </div>
+              <div className="playground-grid agent-playground-grid">
                 <div className="conversation-column">
                   <Card className="voice-card">
                     <div className="panel-heading">
@@ -472,6 +483,11 @@ export default function Home() {
                       >
                         {voice.connected ? "Connected" : "Not connected"}
                       </Badge>
+                    </div>
+                    <div className="session-language-row">
+                      <label id="session-language-label">Conversation language</label>
+                      <Select aria-label="Conversation language" value={voice.language || health?.language || "en-IN"} onValueChange={voice.setLanguage} options={languageOptions(health)} disabled={voice.connected || voice.state === "connecting"} />
+                      <small>{voice.connected ? "Fixed for this call" : health?.speech_backend === "sarvam" ? "Sarvam speech · change before starting" : "Local speech · English"}</small>
                     </div>
                     <div className="voice-stage">
                       <VoiceOrb
@@ -503,21 +519,26 @@ export default function Home() {
                       onStart={voice.start}
                       onEnd={voice.end}
                       onMute={voice.toggleMute}
+                      microphoneEnabled={voice.inputMode === "voice"}
                     />
+                    <div className="connection-options">
+                      {!voice.connected && <Button variant="ghost" size="sm" disabled={!health?.ready || voice.state === "connecting"} onClick={voice.startText}>Start text session (no microphone)</Button>}
+                      <small role="status">{voice.connected ? voice.inputMode === "text" ? "Text session · real provider and audio replies" : "Microphone session" : voice.state === "connecting" ? voice.connectionStage : "No microphone required."}</small>
+                    </div>
                     <div className="pipeline-strip">
                       <span>
                         <span className="dot amber" />
-                        Silero VAD
+                        {health?.speech_backend === "sarvam" ? "Speech endpointing" : "Silero VAD"}
                       </span>
                       <ChevronRight />
-                      <span>Whisper</span>
+                      <span>{health?.speech_backend === "sarvam" ? health.stt_model || "Saaras" : "Whisper"}</span>
                       <ChevronRight />
                       <span className="provider-name">
                         {health?.provider || "LLM"}
                       </span>
                       <ChevronRight />
-                      <span>Piper TTS</span>
-                      <Badge>LOCAL AUDIO</Badge>
+                      <span>{health?.speech_backend === "sarvam" ? health.tts_model || "Bulbul" : "Piper TTS"}</span>
+                      <Badge>{health?.speech_backend === "sarvam" ? "SARVAM SPEECH" : "LOCAL AUDIO"}</Badge>
                     </div>
                   </Card>
                   <Card className="transcript-card">
@@ -537,11 +558,19 @@ export default function Home() {
                       aria-label="Conversation transcript"
                     >
                       {voice.transcript.length === 0 ? (
-                        <Empty
-                          icon={AudioLines}
-                          title="No messages yet"
-                          text="Start a call to see the conversation here."
-                        />
+                        <div className="conversation-empty">
+                          <FennMascot size={78} expression={backendError?"offline":!health?"loading":!health.ready?"offline":voice.connected?"working":"welcome"}/>
+                          <h3>{backendError ? "Engine offline" : voice.connected ? "You're connected. Say hello." : "Start a conversation"}</h3>
+                          <p>{backendError ? "Reconnect the local engine, then start a session." : voice.connected ? "Speak or send a message below. The transcript and agent activity will appear here in real time." : "Choose voice or text mode to try your selected agent. Nothing is sent until you start a session."}</p>
+                          <div className="conversation-suggestions">
+                            <small>TRY A PROMPT</small>
+                            {starterPrompts.map(prompt => (
+                              <button type="button" key={prompt} onClick={() => {setText(prompt); composerRef.current?.focus();}}>
+                                <MessageSquare size={13}/><span>{prompt}</span><ArrowRight size={13}/>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       ) : (
                         voice.transcript.map((t, i) => (
                           <div key={i} className={`transcript-entry ${t.role}`}>
@@ -550,7 +579,7 @@ export default function Home() {
                                 <Mic size={13} />
                               ) : (
                                 <Image
-                                  src="/logo.png"
+                                  src="/brand/fennvox-mark.png" unoptimized
                                   alt=""
                                   width={24}
                                   height={24}
@@ -559,7 +588,7 @@ export default function Home() {
                             </div>
                             <div>
                               <div className="speaker-name">
-                                {t.role === "user" ? "You" : "fennvox"}
+                                {t.role === "user" ? "You" : selectedAgent?.name || "fennvox"}
                                 <time>{time(t.at)}</time>
                               </div>
                               <p>{t.text}</p>
@@ -572,21 +601,22 @@ export default function Home() {
                       )}
                       <div ref={transcriptEnd} />
                     </div>
+                    <div className="conversation-composer">
                     <form
                       className="text-input"
                       onSubmit={(e) => {
                         e.preventDefault();
-                        if (text.trim()) {
+                        if (voice.connected && text.trim()) {
                           voice.text(text.trim());
                           setText("");
                         }
                       }}
                     >
                       <input
+                        ref={composerRef}
                         aria-label="Send a text turn"
-                        placeholder="Or type a message to test the same pipeline…"
+                        placeholder="Write a message…"
                         maxLength={1000}
-                        disabled={!voice.connected}
                         value={text}
                         onChange={(e) => setText(e.target.value)}
                       />
@@ -595,14 +625,18 @@ export default function Home() {
                         variant="ghost"
                         disabled={!voice.connected || !text.trim()}
                         aria-label="Send message"
+                        type="submit"
                       >
-                        <ArrowRight size={16} />
+                        <Send size={15} />
                       </Button>
                     </form>
+                    <div className="composer-hint"><span>{voice.connected ? "Messages use the active session." : "Start a voice or text session to send."}</span><span>{text.length}/1000</span></div>
+                    </div>
                   </Card>
                 </div>
                 <aside className="operations-column">
-                  <Card className="ticket-card">
+                  <div className="playground-details-heading"><div><h2>Session details</h2><p>Review actions, tool results and engine information.</p></div><Badge tone={voice.connected?"success":"neutral"} dot>{voice.connected?"Live session":"Awaiting session"}</Badge></div>
+                  {maintenance ? <Card className="ticket-card">
                     <div className="panel-heading">
                       <div className="section-label">
                         <Ticket size={15} />
@@ -634,16 +668,18 @@ export default function Home() {
                       />
                     ) : (
                       <Empty
-                        icon={Ticket}
-                        title="No ticket proposed"
-                        text="Describe an issue. Review the proposed ticket here before creating it."
+                        title="No ticket yet"
+                        text="Report an equipment issue. Your proposed ticket will appear here for review."
                       />
                     )}
                     <div className="card-footnote">
                       <ShieldCheck size={12} /> Nothing is created without
                       confirmation
                     </div>
-                  </Card>
+                  </Card> : <Card className="ticket-card agent-context-card">
+                    <div className="panel-heading"><div className="section-label"><Box size={14}/>Agent context</div><Badge>Q&A ONLY</Badge></div>
+                    <div className="agent-context-summary"><h3>{selectedAgent?.name || "Selected asset"}</h3><p>{selectedAgent?.role}</p><p>{selectedAgent?.knowledge.length || 0} reviewed knowledge entries</p><small>Context-guided answers. No ticket, booking or external action is available.</small></div>
+                  </Card>}
                   <Card className="tools-card">
                     <div className="panel-heading">
                       <div className="section-label">
@@ -662,23 +698,23 @@ export default function Home() {
                       </div>
                     ) : (
                       <Empty
-                        icon={Terminal}
-                        title="No tool calls yet"
-                        text="Equipment lookups and ticket operations appear here."
+                        expression={maintenance?"no-results":"locked"}
+                        title={maintenance?"No tool calls yet":"No tools assigned"}
+                        text={maintenance?"Equipment lookups and ticket operations appear here as the agent works.":"This agent is context-guided Q&A only, with no warehouse or external actions."}
                       />
                     )}
                   </Card>
                   <Card className="session-card">
-                    <div className="section-label">
-                      <Activity size={14} />
-                      <span>Configuration</span>
+                    <div className="panel-heading">
+                      <div className="section-label"><Activity size={14} /><span>Configuration</span></div>
+                      <Badge tone={health?.ready?"success":"neutral"}>{health?.ready?"READY":"NOT READY"}</Badge>
                     </div>
                     <dl>
                       <div>
-                        <dt>Local voice models</dt>
+                        <dt>{health?.speech_backend === "sarvam" ? "Sarvam speech services" : "Local voice models"}</dt>
                         <dd>
                           {health?.models_ready
-                            ? "Warm and ready"
+                            ? health?.speech_backend === "sarvam" ? "Configured (cloud)" : "Warm and ready"
                             : "Setup needed"}
                         </dd>
                       </div>
@@ -712,6 +748,7 @@ export default function Home() {
                             : `${voice.latency} ms`}
                         </dd>
                       </div>
+                      {voice.turnMetrics && <div className="session-turn-metrics"><dt>Last turn stages</dt><dd>{([['STT', voice.turnMetrics.stt_ms], ['LLM', voice.turnMetrics.llm_ms], ['TTS', voice.turnMetrics.tts_ms]] as const).map(([label, ms]) => <span key={label}>{label}: {ms === undefined ? "Not measured" : `${Math.round(ms)} ms`} </span>)}</dd></div>}
                       <div>
                         <dt>Raw audio retention</dt>
                         <dd>Disabled</dd>
@@ -725,7 +762,7 @@ export default function Home() {
                   </Card>
                 </aside>
               </div>
-              <div className="assets-section">
+              {maintenance&&<div className="assets-section">
                 <div className="assets-heading">
                   <div>
                     <Box size={15} />
@@ -741,7 +778,7 @@ export default function Home() {
                 <div className="asset-grid">
                   {assets.length > 0 && filteredAssets.length === 0 && (
                     <div className="asset-search-empty">
-                      <Search size={17} />
+                      <FennMascot size={48} expression="no-results"/>
                       <span>No equipment matches “{assetSearch}”.</span>
                       <button onClick={() => setAssetSearch("")}>
                         Clear search
@@ -786,88 +823,31 @@ export default function Home() {
                         </div>
                       ))}
                 </div>
-              </div>
+              </div>}
             </>
           )}
-          {view === "history" && (
-            <div className="history-workspace">
-              <div className="history-grid">
-                <Card>
-                  <div className="panel-heading">
-                    <span className="section-label">LOCAL SESSIONS</span>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        api<SavedSession[]>("sessions")
-                          .then(setSessions)
-                          .catch(() => setBackendError("History unavailable"))
-                      }
-                    >
-                      <RotateCcw size={13} />
-                      Refresh
-                    </Button>
-                  </div>
-                  {sessions.length ? (
-                    sessions.map((s) => (
-                      <button
-                        key={s.id}
-                        className={`session-row ${selectedSession === s.id ? "selected" : ""}`}
-                        onClick={() => openSession(s.id)}
-                      >
-                        <div>
-                          <strong>
-                            {new Date(s.started).toLocaleString()}
-                          </strong>
-                          <small>
-                            {s.provider} · {s.id.slice(0, 8)}
-                          </small>
-                        </div>
-                        <Badge>{s.ended ? "Ended" : "Open"}</Badge>
-                        <ChevronRight size={14} />
-                      </button>
-                    ))
-                  ) : (
-                    <Empty
-                      icon={History}
-                      title="No sessions yet"
-                      text="Completed calls appear here with persisted transcripts."
-                    />
-                  )}
-                </Card>
-                <Card>
-                  <div className="panel-heading">
-                    <span className="section-label">SAVED TRANSCRIPT</span>
-                    <Badge>
-                      {selectedSession?.slice(0, 8) || "SELECT SESSION"}
-                    </Badge>
-                  </div>
-                  <div className="saved-transcript">
-                    {savedTranscript.length ? (
-                      savedTranscript.map((t, i) => (
-                        <div key={i} className="saved-entry">
-                          <strong>
-                            {t.role === "user" ? "You" : "fennvox"}
-                          </strong>
-                          <time>{time(t.at)}</time>
-                          <p>{t.text}</p>
-                        </div>
-                      ))
-                    ) : (
-                      <Empty
-                        icon={BookOpen}
-                        title="Review a conversation"
-                        text="Select a session to see its final transcript."
-                      />
-                    )}
-                  </div>
-                </Card>
-              </div>
-            </div>
+          {view === "assets" && <AgentAssets activeSessionAssetId={voice.connected||voice.state==="connecting"?voice.agentAssetId:null} onChanged={(deletedId)=>{
+            if(deletedId===voice.agentAssetId){voice.setAgentAsset("warehouse");setText("");}
+            setCatalogRevision(v=>v+1);
+          }} onUse={(id)=>{
+            if(voice.connected||voice.state==="connecting"){setBackendError("End the active conversation before changing the agent.");return;}
+            voice.setAgentAsset(id);setCatalogRevision(v=>v+1);setText("");setView("playground");
+          }}/>}
+          {view === "overview" && (
+            <OperationsOverview
+              onStartVoice={(assetId) => {
+                voice.setAgentAsset("warehouse");
+                setText(assetId ? `I need help with ${assetId}.` : "");
+                setView("playground");
+              }}
+              onOpenSession={(id) => {
+                setSelectedSession(id);
+                setView("history");
+              }}
+              onPermissions={() => setView("permissions")}
+            />
           )}
-          {view === "history" && (
-            <SessionTrace events={traceEvents} sessionId={selectedSession} />
-          )}
+          {view === "history" && <SessionHistory key={selectedSession || "history"} initialSessionId={selectedSession} />}
           {view === "analytics" && (
             <AnalyticsDashboard
               data={analytics}
@@ -914,13 +894,13 @@ export default function Home() {
           )}
           <footer>
             <span>
-              <Image src="/logo.png" alt="" width={19} height={19} />
+              <Image src="/brand/fennvox-mark.png" unoptimized alt="" width={19} height={19} />
               fennvox <span className="footer-separator">/</span> Local
               workspace
             </span>
             <span>
-              <ShieldCheck size={12} /> Local audio inference{" "}
-              <span className="footer-separator">·</span> Synthetic data only
+              <ShieldCheck size={12} /> {health?.speech_backend === "sarvam" ? "Sarvam cloud speech" : "Local audio inference"}{" "}
+              <span className="footer-separator">·</span> Reviewed local context
             </span>
           </footer>
         </main>

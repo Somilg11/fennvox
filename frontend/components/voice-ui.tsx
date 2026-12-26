@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FennMascot } from "./ui/fenn-mascot";
 import type { Draft, ToolEvent } from "@/lib/use-voice";
 
 // Original fennvox components based on publicly documented affectUI interaction patterns.
@@ -172,6 +173,7 @@ export function AgentIsland({
 export function ThinkingLoader({ state }: { state: string }) {
   return (
     <div className="thinking-loader" role="status">
+      <FennMascot size={28} expression="working"/>
       <span className="thinking-rays" aria-hidden="true">
         {Array.from({ length: 8 }, (_, index) => (
           <i key={index} style={{ "--ray": index } as CSSProperties} />
@@ -187,8 +189,12 @@ export function ThinkingLoader({ state }: { state: string }) {
 export function ToolCallCard({ tool }: { tool: ToolEvent }) {
   const [open, setOpen] = useState(false);
   const id = useId();
+  const result = tool.result;
+  const blocked = result?.error_code === "policy_blocked" || (typeof result?.error === "string" && result.error.includes("disabled by local policy"));
+  const label = ({lookup_equipment:"Look up equipment", list_existing_tickets:"Check existing tickets", draft_ticket:"Prepare ticket draft", create_ticket:"Create ticket"} as Record<string,string>)[tool.name] ?? tool.name;
+  const statusText = blocked ? "Blocked by workspace policy" : tool.status === "not_found" ? "Equipment not found" : tool.status === "ambiguous" ? "Multiple equipment matches" : tool.status === "running" ? "Working…" : tool.status === "success" ? "Evidence recorded" : typeof result?.error === "string" ? result.error : "Operation failed";
   return (
-    <div className={`activity-call ${tool.status}`}>
+    <div className={`activity-call ${blocked || tool.status === "not_found" || tool.status === "ambiguous" ? "error" : tool.status}`}>
       <button
         aria-expanded={open}
         aria-controls={id}
@@ -198,21 +204,15 @@ export function ToolCallCard({ tool }: { tool: ToolEvent }) {
         <span className="activity-glyph">
           {tool.status === "running" ? (
             <Loader2 className="animate-spin" size={15} />
-          ) : tool.status === "error" ? (
+          ) : (blocked || ["error","not_found","ambiguous"].includes(tool.status)) ? (
             <X size={15} />
           ) : (
             <Check size={15} />
           )}
         </span>
         <span>
-          <code>{tool.name}</code>
-          <small>
-            {tool.status === "running"
-              ? "Running operation"
-              : tool.status === "success"
-                ? "Verified result"
-                : "Operation failed"}
-          </small>
+          <strong>{label}</strong>
+          <small>{statusText}</small>
         </span>
         <ChevronDown size={14} />
       </button>
@@ -253,9 +253,7 @@ export function TicketApproval({
       aria-busy={pending}
     >
       <div className="approval-intro">
-        <span className="approval-icon">
-          <ShieldCheck size={22} />
-        </span>
+        <span className="approval-mascot"><FennMascot size={51} expression={ticket?"success":pending?"working":"locked"}/></span>
         <div>
           <span className="approval-eyebrow">
             {ticket ? "ACTION COMPLETED" : "YOUR APPROVAL IS REQUIRED"}

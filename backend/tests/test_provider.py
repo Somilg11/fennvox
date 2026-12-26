@@ -21,7 +21,7 @@ def adapter(provider_name, handler):
     return result
 
 
-@pytest.mark.parametrize("provider_name", ["gemini", "groq", "openai"])
+@pytest.mark.parametrize("provider_name", ["gemini", "groq", "openai", "sarvam"])
 async def test_streamed_tool_fragments_and_usage(provider_name):
     def handler(request):
         body = json.loads(request.content)

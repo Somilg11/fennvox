@@ -11,6 +11,16 @@ from fennvox.provider import Provider
 
 
 def inspect(settings: Settings) -> dict:
+    if settings.provider == "sarvam":
+        return {
+            "provider": settings.provider,
+            "model": settings.model,
+            "selected_key_present": bool(settings.api_key()),
+            "speech_backend": "sarvam",
+            "local_weights_required": False,
+            "ready_for_model_warmup": bool(settings.api_key()),
+            "scope": "Configuration only; does not verify credentials or network access",
+        }
     modules = {
         name: importlib.util.find_spec(name) is not None
         for name in ("faster_whisper", "onnxruntime", "piper")

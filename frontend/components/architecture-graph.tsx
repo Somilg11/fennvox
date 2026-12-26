@@ -35,12 +35,7 @@ type GraphNode = {
   footer?: string;
 };
 const colors = [
-  "#d28b43",
-  "#4da3e4",
-  "#a576d0",
-  "#d354a5",
-  "#4bada5",
-  "#55a778",
+  "#d28b43", "#4da3e4", "#a576d0", "#d354a5", "#4bada5", "#55a778"
 ];
 export function ArchitectureGraph({
   health,
@@ -76,9 +71,10 @@ export function ArchitectureGraph({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [hover, setHover] = useState<string | null>(null);
+  const sarvam = health?.speech_backend === "sarvam";
   const modelStatus = health
     ? health.models_ready
-      ? "Models warm"
+      ? sarvam ? "Cloud configured" : "Models warm"
       : "Setup needed"
     : "Not observed";
   const nodes: GraphNode[] = [
@@ -121,7 +117,7 @@ export function ArchitectureGraph({
       },
       {
         id: "vad",
-        label: "Silero VAD",
+        label: sarvam ? "Energy VAD" : "Silero VAD",
         detail: modelStatus,
         stage: 1,
         icon: AudioLines,
@@ -129,7 +125,7 @@ export function ArchitectureGraph({
       },
       {
         id: "whisper",
-        label: "Whisper",
+        label: sarvam ? "Saaras STT" : "Whisper",
         detail: modelStatus,
         stage: 2,
         icon: Cpu,
@@ -157,7 +153,7 @@ export function ArchitectureGraph({
       },
       {
         id: "piper",
-        label: "Piper",
+        label: sarvam ? "Bulbul TTS" : "Piper",
         detail: modelStatus,
         stage: 5,
         icon: Radio,
@@ -185,7 +181,7 @@ export function ArchitectureGraph({
       {
         id: "utterance",
         label: "Speech pipeline",
-        detail: "VAD → Whisper",
+        detail: sarvam ? "Endpoint → Saaras" : "VAD → Whisper",
         note: "Pre-roll, silence boundary, final transcription",
         footer: health
           ? `${health.silence_ms} ms end silence`
@@ -214,7 +210,7 @@ export function ArchitectureGraph({
       {
         id: "speech",
         label: "Response audio",
-        detail: "Piper → Web Audio",
+        detail: sarvam ? "Bulbul → Web Audio" : "Piper → Web Audio",
         note: "Sentence-sized speech, ordered playback and barge-in",
         footer: "4-chunk playback window",
         stage: 5,

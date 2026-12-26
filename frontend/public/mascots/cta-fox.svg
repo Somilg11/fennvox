@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 350" fill="none">
+  <defs>
+    <linearGradient id="fur" x1="160" y1="55" x2="350" y2="286" gradientUnits="userSpaceOnUse"><stop stop-color="#efb174"/><stop offset="1" stop-color="#cd864c"/></linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="200" y2="170" gradientUnits="userSpaceOnUse"><stop stop-color="#29282d"/><stop offset="1" stop-color="#1a1a1e"/></linearGradient>
+  </defs>
+  <!-- Layered product evidence panels, with the mascot physically emerging from them. -->
+  <g transform="translate(24 118) rotate(-9 120 67)">
+    <rect width="225" height="137" rx="14" fill="#1d1d22" stroke="#50483e" stroke-width="2"/>
+    <path d="M20 22h36M20 33h70" stroke="#82736a" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="195" cy="24" r="3" fill="#d8a46e"/>
+    <g stroke="#d59e6d" stroke-width="3.5" stroke-linecap="round"><path d="M24 83v-8m12 17V64m12 35V55m12 48V50m12 35V65m12 31V60m12 49V44m12 59V57m12 37V62m12 25V69m12 19V68m12 14V76m12 11V70m12 20V63m12 25V69"/></g>
+    <path d="M20 116h86" stroke="#57545a" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(329 42) rotate(10 94 76)">
+    <rect width="188" height="146" rx="14" fill="url(#card)" stroke="#57505a" stroke-width="2"/>
+    <circle cx="24" cy="27" r="9" fill="#293b31" stroke="#76aa8b" stroke-width="1.5"/>
+    <path d="m20 27 3 3 5-6" stroke="#9ed4b3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M42 26h72M18 56h150M18 72h109M18 88h134" stroke="#817d88" stroke-width="3" stroke-linecap="round"/>
+    <rect x="18" y="108" width="76" height="19" rx="5" fill="#263b31"/>
+    <path d="M28 117h54" stroke="#9ac9ae" stroke-width="2.1" stroke-linecap="round"/>
+  </g>
+  <!-- Warm, original fennec fur and full tail. -->
+  <g stroke="#2a211c" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M337 251c56 20 117 16 154-19 36-35 25-72-12-91 4 27-20 39-51 48-43 13-75 21-91 62Z" fill="#d58d50"/>
+    <path d="M479 141c37 19 48 56 12 91-2-14-11-18-25-20l5-12-19-7 11-11c12-10 17-24 16-41Z" fill="#f3d8b7"/>
+    <path d="M365 247c26-26 64-29 92-47m-67 44 21-10" stroke="#b27348" stroke-width="3"/>
+    <path d="M189 285c-11-32 1-66 30-88 28-21 69-20 97 1 27 20 46 50 41 87" fill="url(#fur)"/>
+    <path d="M232 284c-6-20-4-44 26-57 22 7 41 23 43 57" fill="#f1dbbf" stroke="none"/>
+    <!-- Ears, broad fluffy face and calm smile. -->
+    <path d="M193 133C169 114 154 68 168 54c15-7 48 17 65 48M299 102c23-37 55-55 70-46 11 10 0 54-25 77" fill="#d58d50"/>
+    <path d="M174 66c16 5 30 19 40 37l-20 8c-11-15-18-30-20-45Zm187 2c-16 3-31 18-41 36l21 8c9-14 17-30 20-44Z" fill="#deac9c" stroke-width="3"/>
+    <path d="M183 154c6-33 34-53 76-54 40-1 74 13 91 41l11 20-11 8 9 11-14 12c-13 23-40 37-83 37-37 0-69-10-85-31l-13-9 9-10-10-8 13-10Z" fill="url(#fur)"/>
+    <path d="M188 193c16-19 33-17 51-4l20 15 20-16c20-14 44-14 60 4-14 22-39 32-78 32-36 0-60-10-73-31Z" fill="#f7e4cc" stroke="none"/>
+    <path d="M210 163q11-11 24 0m50 0q11-11 24 0" stroke-width="4"/>
+    <path d="M252 180q8-4 16 0l-8 8z" fill="#30241d" stroke-width="2.2"/>
+    <path d="M260 188v5m-13-1q6 9 13 1 7 8 13-1" stroke-width="2.5"/>
+    <path d="M183 180l12 6-7 6 13 5m147-15-14 6 8 7-12 5" stroke="#9b633f" stroke-width="2.4"/>
+    <!-- Forepaws overlap the actual bottom panel edge. -->
+    <path d="M190 244c-14-8-29-4-35 8-7 16 6 28 23 27l41-1c16-3 17-17 7-25-8-8-23-11-36-9Z" fill="#d89053"/>
+    <path d="M321 252c12-11 29-13 44-6 14 7 16 23 3 31-11 7-39 6-52-1-10-5-6-17 5-24Z" fill="#d89053"/>
+    <path d="M174 265v9m13-10v11m151-11v10m13-10v10" stroke-width="2.2"/>
+  </g>
+  <g transform="translate(100 279)">
+    <rect width="335" height="46" rx="11" fill="#1f1f24" stroke="#625348" stroke-width="2"/>
+    <circle cx="23" cy="23" r="9" fill="#332a22" stroke="#e6b17d" stroke-width="1.5"/>
+    <path d="m19 23 3 3 5-7" stroke="#ecc19a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M42 19h74M42 28h112" stroke="#a39b97" stroke-width="3" stroke-linecap="round"/>
+    <rect x="244" y="12" width="73" height="22" rx="6" fill="#313b32"/>
+    <path d="M254 23h52" stroke="#a7caae" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+  <g stroke="#d7a16d" stroke-width="2.5" stroke-linecap="round"><path d="M137 51v18m-9-9h18M417 16v16m-8-8h16M518 252v14m-7-7h14"/><path d="M143 81l-12-6m15 18-15 1M386 72l8-11m-2 20 14-3" opacity=".75"/></g>
+</svg>

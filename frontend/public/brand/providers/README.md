@@ -1,0 +1,1 @@
+Provider marks are used solely to identify configurable model providers, not imply partnership or endorsement. Groq, Gemini and OpenAI SVG wordmarks: Lobe Icons (https://github.com/lobehub/lobe-icons), MIT. Sarvam wordmark: official Sarvam website asset (https://assets.sarvam.ai/assets/brand/logos/sarvam-wordmark-black.svg). Trademarks remain their respective owners' property.

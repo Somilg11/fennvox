@@ -1,0 +1,112 @@
+/* Compact editorial opener, keeping the landing's existing type family. */
+.landing-light .product-hero{padding-top:39px;align-items:stretch}
+.landing-light .product-hero .hero-editorial-copy{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"eyebrow eyebrow" "headline headline" "description actions";align-items:end;gap:0 30px;text-align:left}
+.landing-light .hero-editorial-copy .product-eyebrow{grid-area:eyebrow;justify-content:flex-start;font-size:10px;letter-spacing:.07em}
+.landing-light .hero-editorial-copy h1{grid-area:headline;font-size:clamp(46px,5.8vw,80px);font-weight:760;line-height:.98;letter-spacing:-.065em;text-transform:uppercase;transform:scaleX(.88);transform-origin:left center;margin:13px 0 25px;width:max-content;max-width:113.5%}
+.landing-light .hero-editorial-copy h1>span{color:inherit}
+.landing-light .hero-editorial-copy>p{grid-area:description;margin:0;font-size:15px;line-height:1.53;text-align:left;max-width:535px}
+.landing-light .hero-editorial-copy .product-hero-actions{grid-area:actions;display:flex;align-items:center;justify-content:flex-end;gap:11px;margin:0 0 2px;flex-wrap:nowrap}
+.landing-light .hero-editorial-copy .product-hero-actions .landing-ink-button{white-space:nowrap;padding:10px 13px;min-height:39px;font-size:13px}
+.landing-light .hero-provider-strip{display:flex;align-items:center;gap:26px;color:#686865;margin:28px 0 24px;padding:0 0 2px}
+.landing-light .hero-provider-strip>span{font-size:11px;letter-spacing:.015em;white-space:nowrap}
+.landing-light .hero-provider-strip ul{list-style:none;display:flex;align-items:center;justify-content:center;gap:clamp(32px,6.8vw,95px);padding:0;margin:0;flex:1}
+.landing-light .hero-provider-strip li{display:flex;align-items:center;justify-content:center;min-width:0}
+.landing-light .hero-provider-strip img{width:auto;max-width:112px;height:23px;object-fit:contain;opacity:.56;filter:grayscale(1);transition:opacity .18s ease}
+.landing-light .hero-provider-strip li:hover img{opacity:.9}
+.landing-light .product-hero+.engine-gallery{padding-top:0}
+.landing-light .product-hero+.engine-gallery .gallery-intro{margin-top:0;margin-bottom:0}
+.landing-light .product-hero+.engine-gallery .editorial-stage-engine{margin-bottom:77px}
+@media(max-width:950px){
+ .landing-light .hero-editorial-copy h1{font-size:clamp(43px,7vw,64px)}
+ .landing-light .hero-editorial-copy .product-hero-actions{gap:8px}
+ .landing-light .hero-editorial-copy .product-hero-actions .landing-ink-button{padding:8px 9px;font-size:12px}
+ .landing-light .hero-provider-strip{gap:15px}
+ .landing-light .hero-provider-strip ul{gap:clamp(16px,4vw,42px)}
+ .landing-light .hero-provider-strip img{height:20px;max-width:92px}
+}
+@media(max-width:760px){
+ .landing-light .product-hero{padding-top:24px}
+ .landing-light .product-hero .hero-editorial-copy{grid-template-columns:minmax(0,1fr);grid-template-areas:"eyebrow" "headline" "description" "actions"}
+ .landing-light .hero-editorial-copy h1{font-size:clamp(35px,9.3vw,58px);margin:10px 0 16px;letter-spacing:-.055em;transform:scaleX(.9);max-width:111.1%}
+ .landing-light .hero-editorial-copy>p{font-size:14px;max-width:100%}
+ .landing-light .hero-editorial-copy .product-hero-actions{justify-content:flex-start;margin:35px 0 0;gap:9px}
+ .landing-light .hero-provider-strip{flex-direction:column;align-items:flex-start;gap:11px;margin:23px 0 16px}
+ .landing-light .hero-provider-strip ul{width:100%;justify-content:space-between;gap:12px}
+ .landing-light .hero-provider-strip img{max-width:77px;height:17px}
+}
+@media(max-width:360px){
+ .landing-light .hero-editorial-copy h1{font-size:clamp(29px,9.2vw,35px)}
+ .landing-light .hero-provider-strip img{height:15px;max-width:65px}
+}
+@media(prefers-reduced-motion:reduce){.landing-light .hero-provider-strip img{transition:none}}
+
+/* Keep the provider strip moving continuously, with faded edges and a pause
+   control. The duplicate list is decorative and hidden from screen readers. */
+.landing-light .hero-provider-label{display:flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0;font-size:11px}
+.landing-light .hero-marquee-toggle{display:grid;place-items:center;width:24px;height:24px;color:#696965;background:transparent;border:0;border-radius:4px;padding:0}
+.landing-light .hero-marquee-toggle:hover{color:#151515;background:#f1f1ef}
+.landing-light .hero-marquee-toggle:focus-visible{outline:2px solid #242424;outline-offset:2px}
+.landing-light .hero-provider-viewport{min-width:0;flex:1;width:100%;overflow:hidden;container-type:inline-size;mask-image:linear-gradient(to right,transparent,#000 9%,#000 91%,transparent)}
+.landing-light .hero-provider-track{display:flex;width:max-content;align-items:center;animation:hero-provider-scroll 25s linear infinite;will-change:transform}
+.landing-light .hero-provider-track ul{flex:none;display:flex;align-items:center;justify-content:space-around;width:max(590px,100cqw);gap:0;padding:0 15px;margin:0}
+.landing-light .hero-provider-track li{flex:none;min-width:90px}
+.landing-light .hero-provider-track img{opacity:.61}
+.landing-light .hero-provider-strip[data-paused=true] .hero-provider-track,.landing-light .hero-provider-viewport:hover .hero-provider-track{animation-play-state:paused}
+@keyframes hero-provider-scroll{to{transform:translateX(-50%)}}
+
+/* Inset the interactive frame and expand its original architectural plate.
+   The art stays behind the frame, never on top of interactive controls. */
+.landing-light .product-hero+.engine-gallery .editorial-stage-engine{margin-inline:clamp(14px,2.5vw,36px);margin-bottom:116px}
+.landing-light .product-hero+.engine-gallery .editorial-backdrop-engine{width:calc(100% + 144px);right:-72px;bottom:-104px}
+@media(max-width:1000px){
+ .landing-light .product-hero+.engine-gallery .editorial-stage-engine{margin-inline:18px;margin-bottom:91px}
+ .landing-light .product-hero+.engine-gallery .editorial-backdrop-engine{width:calc(100% + 86px);right:-43px;bottom:-80px}
+}
+@media(max-width:760px){
+ .landing-light .hero-provider-viewport{flex:auto}
+ .landing-light .hero-provider-track{animation-duration:18s}
+ .landing-light .hero-provider-track ul{width:max(440px,100cqw);padding:0 8px}
+ .landing-light .hero-provider-track li{min-width:72px}
+ .landing-light .product-hero+.engine-gallery .editorial-stage-engine{margin-inline:5px;margin-bottom:61px}
+ .landing-light .product-hero+.engine-gallery .editorial-backdrop-engine{width:calc(100% + 42px);right:-21px;bottom:-51px}
+}
+@media(prefers-reduced-motion:reduce){
+ .landing-light .hero-marquee-toggle{display:none}
+ .landing-light .hero-provider-viewport{mask-image:none}
+ .landing-light .hero-provider-track{animation:none;will-change:auto;width:100%}
+ .landing-light .hero-provider-track ul{width:100%;min-width:0;justify-content:space-around;padding:0;gap:8px}
+ .landing-light .hero-provider-track li{min-width:0;flex:1}
+ .landing-light .hero-provider-track .hero-provider-copy{display:none}
+}
+
+/* A tall, cropped panel of the original server-room illustration peeks from
+   behind the left side, echoing the comic-page framing without adding a
+   second UI preview or covering any of the graph. */
+.landing-light .product-hero+.engine-gallery .editorial-stage-engine::before{
+ content:"";position:absolute;pointer-events:none;z-index:-1;
+ left:-54px;top:37px;bottom:48px;width:67px;
+ background-image:url("/illustrations/engine-backdrop.webp");
+ background-size:auto 185%;background-position:14% 78%;background-repeat:no-repeat;
+ border:1px solid #282827;
+}
+@media(min-width:1100px){
+ .landing-light .product-hero+.engine-gallery .editorial-stage-engine{margin-inline:12px}
+ .landing-light .product-hero+.engine-gallery .engine-showcase{grid-template-columns:140px minmax(0,1fr)}
+}
+@media(min-width:1400px){
+ .landing-light .product-hero+.engine-gallery .editorial-stage-engine{margin-inline:24px}
+ .landing-light .product-hero+.engine-gallery .engine-showcase{grid-template-columns:150px minmax(0,1fr)}
+}
+@media(min-width:761px) and (max-width:1000px){
+ .landing-light .product-hero+.engine-gallery .editorial-stage-engine::before{left:-37px;width:48px;top:33px;bottom:40px}
+}
+@media(max-width:760px){
+ .landing-light .product-hero+.engine-gallery .editorial-stage-engine::before{left:-14px;width:22px;top:25px;bottom:37px}
+}
+
+/* The hero shows only a flattened 2x raster of the illustrative workspace.
+   No embedded controls, fake dashboard route, or duplicated interactive graph. */
+.landing-light .hero-dashboard-image{display:block;width:100%;height:auto;border:1.7px solid #191919!important;border-radius:1px;background:#ededeb;box-shadow:0 1px 0 #2222}
+.landing-light .product-hero+.engine-gallery .editorial-stage-engine{margin-bottom:116px}
+@media(max-width:1000px){.landing-light .product-hero+.engine-gallery .editorial-stage-engine{margin-bottom:91px}}
+@media(max-width:760px){.landing-light .product-hero+.engine-gallery .editorial-stage-engine{margin-bottom:61px}}

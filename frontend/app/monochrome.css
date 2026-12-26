@@ -1,0 +1,146 @@
+/* Native Fennvox palette with white primary calls to action. */
+.app-shell .brand img,.product-brand img,.landing-brand img,
+.app-shell .speaker-icon img,.app-shell footer img {mix-blend-mode:normal;filter:none;object-fit:contain}
+.app-shell .voice-capture .ui-button[data-variant="primary"],
+.agent-assets-view .ui-button[data-variant="primary"],
+.asset-sheet .ui-button[data-variant="primary"],
+.product-landing .ui-button[data-variant="primary"] {
+  --ui-btn-dark-top:#f2f2f2;--ui-btn-dark-bottom:#e2e2e2;
+  --ui-btn-dark-hover-top:#fff;--ui-btn-dark-hover-bottom:#ebebeb;
+  --ui-btn-on-ink:#121212;--ui-btn-edge-top:#fff;--ui-btn-edge-mid:#d8d8d8;
+  --ui-btn-edge-bottom:#bdbdbd;background:#efefef;color:#111;border-color:#efefef
+}
+.agent-assets-view .ui-button[data-variant="primary"]:hover,
+.asset-sheet .ui-button[data-variant="primary"]:hover,
+.product-landing .ui-button[data-variant="primary"]:hover {background:#fff}
+.landing-button.primary,.landing-nav-cta {background:#efefef;color:#111;border-color:#efefef}
+.landing-button.primary:hover,.landing-nav-cta:hover {background:#fff;color:#111}
+.app-shell .agent-playground-grid .text-input button:not(:disabled){background:#efefef;color:#121212}
+.asset-sheet-steps button[data-active=true]{background:#30251c;color:#f0c191}
+.asset-sheet-steps button[data-active=true] span{background:#a87345;color:#fff0dc}
+:is(.app-shell,.product-landing,.asset-sheet) :is(button,input,textarea,select,a):focus-visible,
+.fv-select-trigger:focus-visible {outline:2px solid #bdbdbd!important;outline-offset:2px}
+/* Functional states and charts are not brand accents. */
+.dark .ui-bdg[data-tone="success"]{--bg:#123020;--fg:#74cf99;--dot:#74cf99}
+.dark .ui-bdg[data-tone="info"]{--bg:#16243f;--fg:#a2c4ff;--dot:#a2c4ff}
+.dark .ui-bdg[data-tone="warning"]{--bg:#3a2610;--fg:#efbc83;--dot:#efbc83}
+.dark .ui-bdg[data-tone="danger"]{--bg:#3b1c14;--fg:#ff9d91;--dot:#ff9d91}
+.dark .ui-bdg[data-tone="purple"]{--bg:#2a1c3d;--fg:#c9a2f5}
+.app-shell .dot.green{background:#79bf98}
+.app-shell .dot.amber{background:#e7b16f}
+.app-shell .dot.red{background:#e78b86}
+.app-shell .activity-call.success .activity-glyph{background:#243029;color:#89b99c}
+.app-shell .activity-call.error .activity-glyph{background:#3d2724;color:#e7a095}
+.app-shell .activity-call.running .activity-glyph{background:#282b3a;color:#a4b9ed}
+.app-shell .agent-playground-grid .transcript-entry.user .speaker-icon{color:#b1c8f2;background:#242b39}
+.app-shell .agent-playground-grid .voice-stage{background:radial-gradient(ellipse at 50% 24%,#33271a45,transparent 58%)}
+.case-status.status-ticket_created{background:#203a2b;color:#a7d9b9}
+.case-status.status-draft_pending{background:#382b1c;color:#e6c28d}
+.case-status.status-blocked,.case-status.status-failed{background:#3a2728;color:#e2a5a5}
+.handover-dot.confirmed,.status-fill-ticket_created{background:#78ba99}
+.handover-dot.blocked,.status-fill-blocked,.status-fill-failed{background:#d98d88}
+.handover-dot.pending,.status-fill-draft_pending{background:#dcae74}
+.status-fill-lookup_only{background:#7da6da}
+.status-fill-reported{background:#ad99da}
+.case-urgency.urgency-high{background:#42282a;color:#eba9a8}
+.history-policy-notice{background:#2c2217;color:#f0c38a}
+.history-ticket{background:#202d24;border-color:#344a3b}.history-ticket summary{color:#b5d9c0}
+.history-action.is-warning{border-color:#654b2b;color:#e2bd8d}
+.history-draft{background:#2c2217;border-color:#594329}.history-draft summary{color:#f0c28b}
+.agent-assets-view .agent-card-icon.category-receptionist{background:#24313d;color:#a3c6e9}
+.agent-assets-view .agent-card-icon.category-consultant{background:#30263d;color:#c7abeb}
+.agent-assets-view .agent-card-icon.category-support{background:#23372d;color:#a0d4af}
+.agent-notice{background:#202823;color:#b1d3bd}
+.agent-error{background:#30211d;color:#eab8a8}
+.delete-asset-warning{background:#322522;color:#f0b7a8}
+.fenn-mascot{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;flex:none;overflow:hidden}
+.fenn-mascot img{width:100%;height:100%;display:block;object-fit:contain;mix-blend-mode:normal;filter:none;opacity:1}
+.fenn-mascot svg{mix-blend-mode:normal;opacity:1}
+.agent-builder-empty .fenn-mascot,.conversation-empty .fenn-mascot{margin-bottom:4px}
+.history-empty .fenn-mascot,.ops-empty .fenn-mascot{margin-bottom:7px}
+.mascot-inline-notice{display:flex;align-items:center;gap:9px}
+
+/* Restore brand accents from the original asset-library and session views. */
+.agent-assets-view .agent-card-icon,.agent-selection-icon,.asset-hero-icon,.agent-new-icon{background:#30251b;color:#edb074}
+.agent-assets-view .agent-card-icon.category-receptionist{background:#24313d;color:#a3c6e9}
+.agent-assets-view .agent-card-icon.category-consultant{background:#30263d;color:#c7abeb}
+.agent-assets-view .agent-card-icon.category-support{background:#23372d;color:#a0d4af}
+.agent-starter-grid button .starter-icon{background:#33281e;color:#e2af7d}
+.agent-starter-grid button:nth-child(2) .starter-icon{background:#24313d;color:#a3c6e9}
+.agent-starter-grid button:nth-child(3) .starter-icon{background:#30263d;color:#c7abeb}
+.agent-starter-grid button > svg,.agent-new-card svg,.conversation-suggestions button svg{color:#c0a17f}
+.agent-builder-message{background:#2a221b;border-color:#43352a;color:#ddd9d4}
+.agent-builder-message small{color:#ecb07b}
+.agent-builder-questions strong{color:#f1c08a}
+.conversation-suggestions button:hover,.conversation-suggestions button:focus-visible{background:#302a23;color:#ffd0a0}
+.app-shell .agent-playground-grid .text-input:focus-within{background:#303035;box-shadow:inset 0 0 0 1px #b98c5577}
+.asset-card-secondary button[aria-label^="Delete"]:hover{color:#f59e94;background:#3a2627}
+.history-session-list > button.is-selected{background:#28231e;border-left-color:#f1ae65}
+.agent-assets-view .agent-new-card:hover{background:#24201d}
+/* Actual supplied mascot emblems and community calls to action. */
+.product-hero-actions > .hero-contribute-link {
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  background:#efefef;color:#141414;padding:11px 16px;border-radius:8px;
+  font-size:13px;font-weight:550;min-height:40px;transition:background .18s,transform .18s
+}
+.product-hero-actions > .hero-contribute-link:hover {background:#fff;transform:translateY(-1px)}
+.product-hero-actions > .hero-coffee-link {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  background:#222225;color:#dedce3;padding:10px 14px;border-radius:8px;
+  min-height:40px;box-shadow:inset 0 0 0 1px #ffffff15
+}
+.product-hero-actions > .hero-coffee-link svg {color:#efb475}
+.product-hero-actions > .hero-coffee-link:hover {background:#2d2924;color:#fff}
+.product-hero-actions {gap:12px}
+.product-brand img {width:30px;height:30px;flex-shrink:0}
+.app-shell .brand img {width:27px;height:27px;flex-shrink:0}
+.fenn-mascot {border-radius:50%;overflow:hidden}
+.fenn-mascot img {border-radius:50%;opacity:1!important;mix-blend-mode:normal!important}
+.approval-mascot {flex:none;display:inline-flex;align-items:center}
+.mascot-plot-empty,.mascot-trace-empty,.policy-mascot-empty {display:flex;align-items:center;justify-content:center;gap:9px;text-align:center;flex-direction:column}
+.policy-mascot-empty {padding:12px 8px}.policy-mascot-empty p {margin:0;line-height:1.5}
+.remote-error .fenn-mascot {flex:none}
+.mascot-inline-notice {display:flex;align-items:center;gap:9px}
+.ops-stale {display:flex;align-items:center;gap:8px}
+@media(max-width:600px){.product-hero-actions{gap:9px}.product-hero-actions > a:last-child{flex-basis:100%;justify-content:center;margin-top:3px}}
+
+
+/* Compact, text-only sponsor CTA and a transparent orange fennec perched on actual controls. */
+.product-hero-actions{gap:12px;margin-top:20px;align-items:center}
+.product-hero-actions .hero-sponsor-link{
+  display:inline-flex;align-items:center;justify-content:center;background:#efefef;color:#141414;
+  padding:7px 15px;border-radius:7px;font-size:12px;line-height:1.35;font-weight:550;min-height:32px;
+  transition:background .18s,transform .18s
+}
+.product-hero-actions .hero-sponsor-link:hover{background:#fff;transform:translateY(-1px)}
+.product-hero-actions > a{font-size:12px}
+.product-hero-features{margin-top:20px}
+.mascot-anchor{position:relative;display:inline-flex;isolation:isolate;flex:none;align-items:center}
+.mascot-perch{position:absolute;z-index:2;right:0;bottom:calc(100% - 4px);width:56px;height:34px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;pointer-events:none}
+.mascot-perch[data-side=left]{right:auto;left:0}
+.mascot-perch-motion{display:flex;align-items:flex-end;justify-content:center;transform:translateY(0);animation:fennec-perch 1.8s cubic-bezier(.3,.8,.25,1) both}
+.mascot-perch img{display:block;width:56px;height:auto;max-height:34px;object-fit:contain;filter:none;mix-blend-mode:normal}
+.mascot-perch[data-art=tail]{width:42px;height:32px;right:6px}
+.mascot-perch[data-art=tail][data-side=left]{left:6px;right:auto}
+.mascot-perch[data-art=tail] img{width:42px;max-height:30px}
+.mascot-perch[data-art=ears] img{max-height:27px}
+@keyframes fennec-perch{0%,20%{transform:translateY(40px);opacity:0}55%{transform:translateY(-3px);opacity:1}73%{transform:translateY(1px);opacity:1}100%{transform:translateY(0);opacity:1}}
+.sponsor-anchor{margin:0}
+.sponsor-anchor .mascot-perch{right:0;bottom:calc(100% - 3px);width:48px;height:29px}
+.sponsor-anchor .mascot-perch img{width:48px;max-height:29px}
+.app-shell .page-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex:none}
+.workspace-guide-anchor .mascot-perch{width:41px;height:23px;bottom:calc(100% - 3px)}
+.workspace-guide-anchor .mascot-perch img{width:41px;max-height:23px}
+.workspace-guide-anchor .mascot-perch[data-art=tail] img{width:32px;max-height:23px}
+.product-landing .product-hero-copy{position:relative;z-index:1}
+.product-final{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:34px;min-height:246px;padding-block:28px;background:radial-gradient(ellipse at 78% 58%,#352b2350,transparent 62%)}
+.product-final .final-invitation h2{font-size:clamp(27px,3vw,37px);line-height:1.15;letter-spacing:-1px}
+.product-final .final-invitation p{max-width:360px}
+.product-final .final-actions{gap:16px;margin-top:24px}
+.final-mascot-art{min-width:0;display:flex;justify-content:flex-end;align-items:center}
+.final-mascot-art img{width:min(100%,510px);height:auto;max-height:310px;object-fit:contain}
+.final-cta-anchor .mascot-perch{right:0;bottom:calc(100% - 3px);height:29px;width:50px}
+.final-cta-anchor .mascot-perch img{width:50px;max-height:29px}
+@media(max-width:760px){.product-final{grid-template-columns:1fr;gap:16px;padding-block:26px}.final-mascot-art{justify-content:center}.final-mascot-art img{width:min(100%,380px);max-height:245px}.app-shell .workspace-guide-anchor{display:none}}
+@media(max-width:480px){.product-hero-actions{gap:11px}.product-hero-actions > a:last-child{flex-basis:auto;margin:0}.final-mascot-art img{max-height:210px}}
+@media(prefers-reduced-motion:reduce){.mascot-perch-motion{animation:none!important;opacity:1;transform:none!important}}

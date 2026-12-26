@@ -93,7 +93,7 @@ const stages = [
     input: "PCM chunks with source rate",
     output: "Scheduled audio + acknowledgments",
     notes: [
-      "AudioBuffers use the transmitted Piper rate. Web Audio handles device resampling.",
+      "AudioBuffers use the transmitted source rate. Web Audio handles device resampling.",
       "The browser clears all queued sources when a new response epoch arrives.",
       "Acknowledgment timings do not establish acoustic latency.",
     ],
@@ -184,7 +184,7 @@ export function EngineArchitecture({
       <div className="engine-summary">
         {[
           ["Transport", "WebSocket", "PCM16 · 16 kHz"],
-          ["Inference", "Local workers", "VAD / STT / TTS"],
+          ["Inference", health?.speech_backend === "sarvam" ? "Sarvam cloud" : "Local workers", health?.speech_backend === "sarvam" ? "Local endpointing · cloud STT/TTS" : "VAD / STT / TTS"],
           [
             "Decisions",
             health?.provider || "Not connected",
@@ -266,12 +266,23 @@ export function EngineStageInspector({
   health: Health | null;
   connected: boolean;
 }) {
-  const node = stages[index] || stages[0];
+  const baseNode = stages[index] || stages[0];
+  const speech = health?.speech_backend === "sarvam";
+  const node = speech && index === 1 ? {
+    ...baseNode, sub: "Local · energy endpointing", boundary: "Per-session energy threshold",
+    notes: ["Endpointing runs locally on 16 kHz frames.", "Speech start cancels stale playback.", "No local VAD weights or raw audio storage."],
+  } : speech && index === 2 ? {
+    ...baseNode, sub: "Sarvam · Saaras STT", output: "Final English/Hindi/Hinglish transcript", boundary: "Bounded hosted STT call",
+    notes: ["Completed utterances are sent to Sarvam with the selected language.", "No local Whisper model is required.", "Only final utterances are emitted."],
+  } : speech && index === 5 ? {
+    ...baseNode, sub: "Sarvam · Bulbul TTS", boundary: "Bounded hosted TTS call",
+    notes: ["Synthesizes grounded tool responses with Sarvam.", "Python decodes PCM and sends ordered chunks.", "Cancelled responses discard stale audio."],
+  } : speech && index === 7 ? {...baseNode, sub: "Sarvam · sarvam-105b"} : baseNode;
   function status(index: number) {
     if ([1, 2, 5].includes(index))
       return health
         ? health.models_ready
-          ? "Models warm"
+          ? speech ? "Configured" : "Models warm"
           : "Setup needed"
         : "Unknown";
     if (index === 7)

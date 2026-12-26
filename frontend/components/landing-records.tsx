@@ -1,4 +1,5 @@
 "use client";
+import { FennMascot } from "./ui/fenn-mascot";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -61,7 +62,7 @@ export function LandingRecords({ analytics }: { analytics: Analytics | null }) {
               ))
             ) : (
               <div className="passive-empty">
-                <History size={25} />
+                <FennMascot size={52} expression={sessions.error?"offline":"ready"}/>
                 <p>
                   {sessions.error
                     ? "Local records unavailable"
@@ -91,7 +92,7 @@ export function LandingRecords({ analytics }: { analytics: Analytics | null }) {
               {tools[phase].replaceAll("_", " ")}
             </span>
             <strong className="record-total">
-              {analytics ? total.toLocaleString() : "—"}
+              {analytics ? total.toLocaleString("en") : "—"}
               <small>recorded calls</small>
             </strong>
             <div className="passive-tool-dots">
@@ -144,7 +145,7 @@ export function LandingRecords({ analytics }: { analytics: Analytics | null }) {
               </div>
             )) ?? (
               <div className="passive-empty">
-                <ShieldCheck size={25} />
+                <FennMascot size={52} expression={permissions.error?"offline":"working"}/>
                 <p>
                   {permissions.error
                     ? "Local policy unavailable"

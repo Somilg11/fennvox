@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from .config import Settings
+from .sarvam import EnergyVAD, SarvamSpeech
 
 
 class VADState:
@@ -28,6 +29,7 @@ class VADState:
 class Models:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
+        self.speech = SarvamSpeech(settings) if settings.provider == "sarvam" else None
         self.ready = False
         self.error: str | None = None
         self.stt_pool = ThreadPoolExecutor(1, thread_name_prefix="whisper")
@@ -38,6 +40,10 @@ class Models:
         self.vad: Any = None
 
     def load(self) -> None:
+        if self.speech:
+            self.ready = bool(self.settings.api_key())
+            self.error = None if self.ready else "Set SARVAM_API_KEY in the server .env file."
+            return
         try:
             import onnxruntime as ort
             from faster_whisper import WhisperModel
@@ -72,7 +78,10 @@ class Models:
         except Exception as exc:
             self.error = f"Voice models unavailable ({type(exc).__name__}). Run model setup."
 
-    async def transcribe(self, audio: np.ndarray) -> str:
+    async def transcribe(self, audio: np.ndarray, language: str = "en-IN") -> str:
+        if self.speech:
+            return await self.speech.transcribe(audio, language)
+
         def run() -> str:
             segments, _ = self.whisper.transcribe(
                 audio, language="en", beam_size=1, condition_on_previous_text=False
@@ -81,14 +90,17 @@ class Models:
 
         return await asyncio.get_running_loop().run_in_executor(self.stt_pool, run)
 
-    async def synthesize(self, text: str) -> tuple[bytes, int]:
+    async def synthesize(self, text: str, language: str = "en-IN") -> tuple[bytes, int]:
+        if self.speech:
+            return await self.speech.synthesize(text, language)
+
         def run() -> tuple[bytes, int]:
             chunks = list(self.piper.synthesize(text))
             return b"".join(c.audio_int16_bytes for c in chunks), self.piper.config.sample_rate
 
         return await asyncio.get_running_loop().run_in_executor(self.tts_pool, run)
 
-    async def probability(self, state: VADState, frame: np.ndarray) -> float:
+    async def probability(self, state: VADState | EnergyVAD, frame: np.ndarray) -> float:
         return await asyncio.get_running_loop().run_in_executor(
             self.vad_pool, state.probability, frame
         )

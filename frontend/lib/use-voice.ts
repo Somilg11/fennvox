@@ -5,7 +5,9 @@ import {
   pcmPacket,
   clearScheduledPlayback,
 } from "./ordering.mjs";
-export const API = "http://localhost:8000";
+export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+import { selectedLanguage, voiceSocketUrl } from "./voice-language.mjs";
+import { connectionCloseMessage } from "./voice-connection.mjs";
 import { createApiClient } from "./api-client.mjs";
 const getLocal = createApiClient(API);
 export type Transcript = {
@@ -35,11 +37,22 @@ export type Health = {
   provider: string;
   model: string;
   silence_ms: number;
+  language?: string;
+  languages?: string[];
+  speech_backend?: "sarvam" | "local";
+  stt_model?: string;
+  tts_model?: string;
 };
 export async function api<T>(path: string): Promise<T> {
   return getLocal(path) as Promise<T>;
 }
 export function useVoice() {
+  const [inputMode, setInputMode] = useState<"voice" | "text">("voice");
+  const [connectionStage, setConnectionStage] = useState("idle");
+  const attempt = useRef(0);
+  const [language, setLanguage] = useState<string | null>(null);
+  const [agentAssetId, setAgentAssetId] = useState("warehouse");
+  const [turnMetrics, setTurnMetrics] = useState<{ stt_ms?: number; llm_ms?: number; tts_ms?: number; outcome?: string } | null>(null);
   const [state, setState] = useState("idle");
   const [connected, setConnected] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -63,6 +76,7 @@ export function useVoice() {
   const lastEvent = useRef(0);
   const startedEpoch = useRef(-1);
   const starting = useRef(false);
+  const heartbeat = useRef<ReturnType<typeof setInterval> | null>(null);
   const send = useCallback((data: object) => {
     if (socket.current?.readyState === WebSocket.OPEN)
       socket.current.send(JSON.stringify(data));
@@ -72,6 +86,8 @@ export function useVoice() {
     nextTime.current = 0;
   }, []);
   const cleanup = useCallback(() => {
+    if (heartbeat.current) clearInterval(heartbeat.current);
+    heartbeat.current = null;
     clearPlayback();
     worklet.current?.disconnect();
     worklet.current = null;
@@ -85,6 +101,9 @@ export function useVoice() {
     setState("idle");
   }, [clearPlayback]);
   const end = useCallback(() => {
+    attempt.current += 1;
+    starting.current = false;
+    setConnectionStage("idle");
     send({ type: "end" });
     socket.current?.close();
     socket.current = null;
@@ -92,14 +111,20 @@ export function useVoice() {
   }, [send, cleanup]);
   useEffect(
     () => () => {
+      attempt.current += 1;
       socket.current?.close();
       cleanup();
     },
     [cleanup],
   );
-  const start = useCallback(async () => {
+  const start = useCallback(async (mode: "voice" | "text" = "voice") => {
     if (starting.current || socket.current) return;
     starting.current = true;
+    const generation = ++attempt.current;
+    const active = () => generation === attempt.current;
+    let stage = "readiness";
+    setInputMode(mode);
+    setConnectionStage(stage);
     setError(null);
     setState("connecting");
     setTranscript([]);
@@ -107,57 +132,67 @@ export function useVoice() {
     setDraft(null);
     setTicket(null);
     setLatency(null);
+    setTurnMetrics(null);
     epoch.current = 0;
     lastEvent.current = 0;
     startedEpoch.current = -1;
     try {
       const health = await api<Health>("health");
+      if (!active()) return;
       if (!health.ready)
         throw new Error(
           health.model_error ||
-            "Add a provider API key and download local models before calling.",
+            (health.speech_backend === "sarvam" ? "Add SARVAM_API_KEY on the server, then restart the backend." : "Add a provider API key and download local models before calling."),
         );
-      // Permission is requested only by this explicit user gesture.
-      const media = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
-      stream.current = media;
+      const requestedLanguage = selectedLanguage(health, language);
+      // Text mode still uses actual browser playback, but never requests a microphone.
+      stage = "audio playback setup";
+      setConnectionStage(stage);
       const audio = new AudioContext();
       context.current = audio;
       await audio.resume();
-      await audio.audioWorklet.addModule("/pcm-worklet.js");
-      const microphone = audio.createMediaStreamSource(media);
-      const meter = audio.createAnalyser();
-      meter.fftSize = 256;
-      analyser.current = meter;
-      microphone.connect(meter);
+      if (!active()) return;
       const output = audio.createAnalyser();
       output.fftSize = 256;
       output.connect(audio.destination);
       outputAnalyser.current = output;
-      const processor = new AudioWorkletNode(audio, "fennvox-pcm");
-      worklet.current = processor;
-      microphone.connect(processor);
-      const silent = audio.createGain();
-      silent.gain.value = 0;
-      processor.connect(silent);
-      silent.connect(audio.destination);
-      const ws = new WebSocket("ws://localhost:8000/ws");
+      let processor: AudioWorkletNode | null = null;
+      if (mode === "voice") {
+        stage = "microphone permission";
+        setConnectionStage(stage);
+        const media = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        if (!active()) { media.getTracks().forEach((track) => track.stop()); return; }
+        stream.current = media;
+        stage = "microphone worklet setup";
+        setConnectionStage(stage);
+        await audio.audioWorklet.addModule("/pcm-worklet.js");
+        if (!active()) return;
+        const microphone = audio.createMediaStreamSource(media);
+        const meter = audio.createAnalyser();
+        meter.fftSize = 256;
+        analyser.current = meter;
+        microphone.connect(meter);
+        processor = new AudioWorkletNode(audio, "fennvox-pcm");
+        worklet.current = processor;
+        microphone.connect(processor);
+        const silent = audio.createGain();
+        silent.gain.value = 0;
+        processor.connect(silent);
+        silent.connect(audio.destination);
+      }
+      stage = "WebSocket handshake";
+      setConnectionStage(stage);
+      const ws = new WebSocket(voiceSocketUrl(window.location.origin, requestedLanguage, process.env.NEXT_PUBLIC_API_URL, agentAssetId));
       socket.current = ws;
       let sequence = 0;
       let ready = false;
       const connectTimeout = setTimeout(() => {
         if (!ready) {
-          setError("Connection timed out. Start a new call.");
+          setError("WebSocket readiness timed out after 10 seconds. Check the backend listener and browser network permissions.");
           ws.close();
         }
       }, 10000);
-      processor.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
+      if (processor) processor.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
         if (!ready || ws.readyState !== WebSocket.OPEN) return;
         if (ws.bufferedAmount > 32768) {
           setError("Audio connection overloaded. Start a new call.");
@@ -167,12 +202,17 @@ export function useVoice() {
         ws.send(pcmPacket(data, sequence++));
       };
       ws.onmessage = (event) => {
-        const message = JSON.parse(event.data);
+        let message;
+        try { message = JSON.parse(event.data); }
+        catch { setError("Backend sent an invalid WebSocket message."); ws.close(1002, "Invalid JSON"); return; }
         if (message.event_seq && message.event_seq <= lastEvent.current) return;
         if (message.event_seq) lastEvent.current = message.event_seq;
         if (message.type === "ready") {
           ready = true;
+          stage = "active session";
+          setConnectionStage(stage);
           clearTimeout(connectTimeout);
+          heartbeat.current = setInterval(() => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" })); }, 10000);
           setConnected(true);
           setSessionId(message.session_id);
         }
@@ -214,6 +254,7 @@ export function useVoice() {
         }
         if (message.type === "ticket") setTicket(message.ticket.id);
         if (message.type === "error") setError(message.message);
+        if (message.type === "turn_metrics") setTurnMetrics(message);
         if (message.type === "latency") setLatency(message.milliseconds);
         if (
           message.type === "audio" &&
@@ -264,7 +305,7 @@ export function useVoice() {
       };
       ws.onerror = () =>
         setError(
-          "Voice connection failed. Check the local backend, then reconnect.",
+          "WebSocket handshake failed. Check the backend listener, exact Origin/cookie and browser network permissions. Details will include the close code.",
         );
       ws.onclose = (event) => {
         clearTimeout(connectTimeout);
@@ -272,20 +313,19 @@ export function useVoice() {
           socket.current = null;
           cleanup();
           if (event.code !== 1000)
-            setError(
-              "Connection lost. Reconnect to start a fresh session; history is saved.",
-            );
+            setError((previous) => previous?.includes("timed out") ? previous : connectionCloseMessage(event, stage));
         }
       };
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Microphone unavailable");
+      if (!active()) return;
+      setError(`${stage}: ${e instanceof Error ? e.message : "Audio unavailable"}`);
       socket.current?.close();
       socket.current = null;
       cleanup();
     } finally {
-      starting.current = false;
+      if (active()) starting.current = false;
     }
-  }, [send, clearPlayback, cleanup, end]);
+  }, [send, clearPlayback, cleanup, end, language, agentAssetId]);
   const toggleMute = useCallback(() => {
     const enabled = !muted;
     stream.current?.getAudioTracks().forEach((track) => {
@@ -295,6 +335,20 @@ export function useVoice() {
   }, [muted]);
   return {
     state,
+    inputMode,
+    connectionStage,
+    language,
+    agentAssetId,
+    setAgentAsset: (id: string) => {
+      if (!connected && !starting.current && id !== agentAssetId) {
+        setAgentAssetId(id);
+        // The previous conversation remains in saved history, never in another context.
+        setTranscript([]); setTools([]); setDraft(null); setTicket(null);
+        setSessionId(null); setLatency(null); setTurnMetrics(null); setError(null);
+      }
+    },
+    setLanguage: (value: string) => { if (!connected && !starting.current) setLanguage(value); },
+    turnMetrics,
     connected,
     muted,
     transcript,
@@ -304,7 +358,8 @@ export function useVoice() {
     error,
     latency,
     sessionId,
-    start,
+    start: () => start("voice"),
+    startText: () => start("text"),
     end,
     toggleMute,
     analyser,

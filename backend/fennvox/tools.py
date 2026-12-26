@@ -1,5 +1,6 @@
 import hashlib
 import re
+import unicodedata
 import uuid
 from typing import Literal
 
@@ -90,10 +91,50 @@ QUESTIONS = {
 }
 
 
+def asset_key(value: str) -> str:
+    """Ignore separators only. Never use edit distance or infer an unknown identifier."""
+    normalized = re.sub(r"[\s-]+", "", unicodedata.normalize("NFKC", value)).casefold()
+    for spoken, latin in (("सीवी", "cv"), ("एसी", "ac"), ("डीके", "dk"), ("एफएल", "fl")):
+        if normalized.startswith(spoken):
+            normalized = latin + normalized[len(spoken) :]
+            break
+    return "".join(str(unicodedata.decimal(ch)) if ch.isdecimal() else ch for ch in normalized)
+
+
+def explicit_asset_ids(text: str, assets: list[dict]) -> list[str]:
+    """Resolve complete identifiers in technician text, without fuzzy matching."""
+    normalized = unicodedata.normalize("NFKC", text).casefold()
+    normalized = "".join(
+        str(unicodedata.decimal(ch)) if ch.isdecimal() else ch for ch in normalized
+    )
+    aliases = {"cv": r"सी[\s-]*वी", "ac": r"ए[\s-]*सी", "dk": r"डी[\s-]*के", "fl": r"एफ[\s-]*एल"}
+    matches = []
+    for row in assets:
+        asset = row["asset_id"]
+        parts = asset.casefold().split("-")
+        if len(parts) != 2:
+            continue
+        prefix, number = parts
+        prefix_pattern = re.escape(prefix)
+        if prefix in aliases:
+            prefix_pattern = f"(?:{prefix_pattern}|{aliases[prefix]})"
+        pattern = rf"(?<![a-z0-9]){prefix_pattern}[\s-]*{re.escape(number)}(?![a-z0-9])"
+        if re.search(pattern, normalized):
+            matches.append(asset)
+    return matches
+
+
+class PolicyBlocked(ValueError):
+    def __init__(self, name: str) -> None:
+        self.tool = name
+        super().__init__(f"{name} is disabled by local policy")
+
+
 class Tools:
     def __init__(self, store: Store, session: str) -> None:
         self.store, self.session = store, session
         self.verified: set[str] = set()
+        self.current_asset: str | None = None
         self.active_draft: str | None = None
         self.confirmed: str | None = None
 
@@ -101,24 +142,39 @@ class Tools:
         if name not in MODELS:
             raise ValueError("Unknown tool")
         if not await self.store.tool_allowed(name):
-            raise ValueError(f"{name} is disabled by local policy")
+            raise PolicyBlocked(name)
         args = MODELS[name].model_validate(arguments).model_dump()
         if name == "lookup_equipment":
-            if args["asset_id"]:
-                rows = await self.store.query(
-                    "SELECT * FROM assets WHERE asset_id=?", (args["asset_id"].upper(),)
-                )
+            self.current_asset = None
+            self.active_draft = self.confirmed = None
+            assets = await self.store.query("SELECT * FROM assets ORDER BY asset_id")
+            query_value = args["asset_id"] or args["name"]
+            explicit = explicit_asset_ids(query_value, assets)
+            if explicit:
+                rows = [row for row in assets if row["asset_id"] in explicit]
+            elif args["asset_id"]:
+                rows = [
+                    row
+                    for row in assets
+                    if asset_key(row["asset_id"]) == asset_key(args["asset_id"])
+                ]
             else:
-                rows = await self.store.query(
-                    "SELECT * FROM assets WHERE instr(lower(name),lower(?))>0", (args["name"],)
-                )
+                query = " ".join(args["name"].casefold().split())
+                exact = [row for row in assets if " ".join(row["name"].casefold().split()) == query]
+                rows = exact or [row for row in assets if query in row["name"].casefold()]
+            outcome = "found" if len(rows) == 1 else "ambiguous" if rows else "not_found"
             if len(rows) == 1:
-                self.verified.add(rows[0]["asset_id"])
-            return {"equipment": rows}
+                self.current_asset = rows[0]["asset_id"]
+                self.verified.add(self.current_asset)
+            return {"equipment": rows, "outcome": outcome, "canonical_asset_id": self.current_asset}
         if name in ("list_existing_tickets", "draft_ticket"):
-            args["asset_id"] = args["asset_id"].upper()
-            if args["asset_id"] not in self.verified:
-                raise ValueError("Look up and verify equipment first")
+            canonical = next(
+                (item for item in self.verified if asset_key(item) == asset_key(args["asset_id"])),
+                None,
+            )
+            if canonical is None or canonical != self.current_asset:
+                raise ValueError("Look up and verify the current equipment first")
+            args["asset_id"] = canonical
         if name == "list_existing_tickets":
             return {
                 "tickets": await self.store.query(
@@ -160,6 +216,16 @@ class Tools:
 
 
 def speech_for(name: str, result: dict) -> str:
+    if result.get("error_code") == "policy_blocked":
+        return (
+            "This action is disabled in workspace Permissions. No action was taken. "
+            "A supervisor can review the rule there; I will not change it."
+        )
+    if result.get("outcome") == "ambiguous":
+        return (
+            "More than one equipment record matches. Please give the exact asset ID; "
+            "I have not selected one."
+        )
     if "error" in result:
         return "That operation did not succeed. Please check the details and try again."
     if name == "lookup_equipment":

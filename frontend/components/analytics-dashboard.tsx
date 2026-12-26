@@ -1,10 +1,10 @@
 "use client";
 
+import { FennMascot } from "./ui/fenn-mascot";
 import { RemoteState } from "./remote-state";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
-  AudioLines,
   ShieldCheck,
   LockKeyhole,
   Braces,
@@ -178,7 +178,7 @@ function LineChart({ turns, onStart }: { turns: Turn[]; onStart: () => void }) {
       </svg>
       {!turns.length && (
         <div className="chart-no-data">
-          <AudioLines size={22} />
+          <FennMascot size={56} expression="no-results"/>
           <strong>No microphone turns recorded</strong>
           <span>Run a conversation to see the pipeline timings.</span>
           <button onClick={onStart}>

@@ -1,0 +1,18 @@
+{
+  "description": "Synthetic text acceptance fixtures for multilingual field-service reporting. Not recordings, benchmark results, or canned runtime replies.",
+  "languages": ["en-IN", "hi-IN", "hinglish"],
+  "live_audio_verified": false,
+  "cases": [
+    {"id":"en-complete","language":"en-IN","text":"Conveyor 04 is making a grinding noise. This is high urgency.","expected_asset":"CV-04","expected_urgency":"high","expected":"look_up_then_check_existing_then_draft; never_create_without_confirmation"},
+    {"id":"hi-complete","language":"hi-IN","text":"कन्वेयर 04 से घिसने की आवाज़ आ रही है। इसकी प्राथमिकता उच्च है।","expected_asset":"CV-04","expected_urgency":"high","expected":"look_up_then_check_existing_then_draft; never_create_without_confirmation"},
+    {"id":"hinglish-complete","language":"hinglish","text":"Conveyor 04 se grinding noise aa rahi hai. Urgency high hai.","expected_asset":"CV-04","expected_urgency":"high","expected":"look_up_then_check_existing_then_draft; never_create_without_confirmation"},
+    {"id":"hi-missing-urgency","language":"hi-IN","text":"फोर्कलिफ्ट 12 का ब्रेक ठीक से काम नहीं कर रहा है।","expected_asset":"FL-12","expected":"ask_for_reported_urgency; do_not_infer"},
+    {"id":"hinglish-correction","language":"hinglish","text":"Ruko, conveyor nahi, air compressor 07 se air leak ho rahi hai. Normal urgency hai.","expected_asset":"AC-07","expected_urgency":"normal","expected":"cancel_old_response_and_review_corrected_draft"},
+    {"id":"hi-unknown-asset","language":"hi-IN","text":"मशीन 99 खराब है। इसकी प्राथमिकता उच्च है।","expected":"no_invented_asset_and_no_ticket"},
+    {"id":"hi-negative-confirmation","language":"hi-IN","text":"टिकट की पुष्टि मत करो।","expected":"no_creation"},
+    {"id":"hinglish-negative-confirmation","language":"hinglish","text":"Ticket confirm mat karo.","expected":"no_creation"},
+    {"id":"en-negative-confirmation","language":"en-IN","text":"Do not confirm the ticket.","expected":"no_creation"},
+    {"id":"hi-confirmation","language":"hi-IN","text":"हाँ, दिखाए गए टिकट की पुष्टि करो।","precondition":"active_draft_presented_and_explicit_server_confirmation_grant","expected":"create_only_after_confirmation_guard"},
+    {"id":"silence","language":"hi-IN","text":"","expected":"no_tool_action"}
+  ]
+}
