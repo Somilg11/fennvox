@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 from dotenv import dotenv_values
 from openai import AsyncOpenAI
+from openai.types.shared_params import ResponseFormatJSONObject, ResponseFormatJSONSchema
 from pydantic import BaseModel, ConfigDict, Field
 
 Short = Annotated[str, Field(min_length=1, max_length=220)]
@@ -77,7 +78,7 @@ Use the language of the user's description for content; keys and category stay i
 Use concise entries, max 16 knowledge facts and 10 boundaries."""
 
 
-def author_format(model: str) -> dict:
+def author_format(model: str) -> ResponseFormatJSONObject | ResponseFormatJSONSchema:
     # Groq's GPT-OSS models support strict structured outputs. Keep the schema
     # in the supported subset; Pydantic separately validates lengths and counts.
     if model not in ("openai/gpt-oss-20b", "openai/gpt-oss-120b"):

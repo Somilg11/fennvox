@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any, TypedDict, cast
 
 from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageParam, ChatCompletionToolParam
@@ -35,6 +35,14 @@ BASE_URLS = {
     "openai": "https://api.openai.com/v1",
     "sarvam": "https://api.sarvam.ai/v2",
 }
+
+
+class ToolCall(TypedDict):
+    """Validated shape of the provider's single parsed function call."""
+
+    id: str
+    name: str
+    arguments: dict[str, Any]
 
 
 class Provider:
@@ -101,10 +109,12 @@ class Provider:
             raise ValueError("Invalid profile answer")
         return answer.strip()
 
-    async def decide(self, history: list[dict], usage: Callable[[dict], Any]) -> tuple[dict, dict]:
+    async def decide(
+        self, history: list[dict], usage: Callable[[dict], Any]
+    ) -> tuple[ToolCall, dict[str, Any]]:
         if not self.configured:
             raise RuntimeError("Set the provider API key in .env")
-        calls: dict[int, dict] = {}
+        calls: dict[int, dict[str, str]] = {}
         stream = await self.client.chat.completions.create(
             model=self.settings.model,
             messages=cast(
@@ -155,4 +165,4 @@ class Provider:
                 }
             ],
         }
-        return {**call, "arguments": arguments}, message
+        return {"id": call["id"], "name": call["name"], "arguments": arguments}, message

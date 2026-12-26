@@ -83,7 +83,9 @@ def summarize_session(
         reported_asset = incident.get("asset_id") or reported_asset
     asset_id = reported_asset or (verified_assets[-1] if verified_assets else None)
     asset = next((item for item in assets if item["asset_id"] == asset_id), None)
-    metadata = next((event["data"] for event in events if event["kind"] == "session_metadata"), {})
+    metadata: dict[str, Any] = next(
+        (event["data"] for event in events if event["kind"] == "session_metadata"), {}
+    )
     agent_id = metadata.get("agent_asset_id", "warehouse")
     agent_name = metadata.get("agent_asset_name", "Warehouse maintenance")
     agent_mode = metadata.get("agent_asset_mode", "maintenance")

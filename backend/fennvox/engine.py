@@ -17,7 +17,7 @@ from .config import Settings
 from .language import question, result_speech
 from .metering import TurnMeter
 from .models import Models, VADState
-from .provider import Provider
+from .provider import Provider, ToolCall
 from .sarvam import EnergyVAD
 from .store import Store, now
 from .tools import QUESTIONS, PolicyBlocked, Tools, asset_key, explicit_asset_ids
@@ -297,7 +297,10 @@ class Session:
                     turn_history.append({"role": "assistant", "content": answer})
                 else:
                     seen: dict[tuple[str, str], dict] = {}
-                    next_call: tuple[str, dict] | None = None
+                    next_call: tuple[str, dict[str, Any]] | None = None
+                    call: ToolCall
+                    message: dict[str, Any]
+                    args: dict[str, Any]
                     if self.tools.current_asset and self.intake_issue and self.intake_urgency:
                         if text.strip().casefold().strip(" .!?") in {
                             "low",
