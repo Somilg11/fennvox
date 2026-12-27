@@ -11,8 +11,8 @@ const stories = [
     lang: "en",
     replyLang: "en",
     report: "CV-04 is making a grinding noise. High urgency.",
-    checked: "There are no existing tickets for this asset.",
-    drafted: "Say confirm ticket to create it, or review it on screen.",
+    checked: "There are no open tickets for this machine.",
+    drafted: "Is that right? Say yes to send it.",
   },
   {
     id: "hi",
@@ -20,8 +20,8 @@ const stories = [
     lang: "hi",
     replyLang: "hi",
     report: "CV-04 से घिसने की आवाज़ आ रही है। प्राथमिकता high है।",
-    checked: "इस उपकरण के लिए पहले से 0 टिकट हैं।",
-    drafted: "जाँचकर Confirm ticket बटन दबाइए।",
+    checked: "इस मशीन का कोई खुला टिकट नहीं है।",
+    drafted: "सही है तो हाँ बोलिए।",
   },
   {
     id: "hinglish",
@@ -29,8 +29,8 @@ const stories = [
     lang: "hi-Latn",
     replyLang: "hi",
     report: "CV-04 se grinding noise aa rahi hai. Urgency high hai.",
-    checked: "इस उपकरण के लिए पहले से 0 टिकट हैं।",
-    drafted: "जाँचकर Confirm ticket बटन दबाइए।",
+    checked: "इस मशीन का कोई खुला टिकट नहीं है।",
+    drafted: "सही है तो हाँ बोलिए।",
   },
 ] as const;
 
@@ -70,9 +70,9 @@ export function LandingStory() {
             <p className="story-bubble" key={story.id} lang={story.lang}>
               {story.report}
             </p>
-            <span className="story-source"><Mic size={14} /> Technician</span>
+            <span className="story-source"><Mic size={14} /> Worker</span>
           </div>
-          <p>Speak or type, in one breath. No form to open and no menu to work through.</p>
+          <p>Open the link, give your name and number, press one button and talk. No login.</p>
         </li>
         <li>
           <h3>It checks</h3>
@@ -83,7 +83,7 @@ export function LandingStory() {
             </dl>
             <p className="story-reply" lang={story.replyLang}><Radio size={13} /> {story.checked}</p>
           </div>
-          <p>The equipment is matched to a stored record, and open tickets are read before anything is written.</p>
+          <p>It finds the machine in your records and looks for a ticket that is already open.</p>
         </li>
         <li>
           <h3>It drafts</h3>
@@ -98,16 +98,16 @@ export function LandingStory() {
           <p>Your words and your urgency go in unchanged. If something is missing, it asks.</p>
         </li>
         <li>
-          <h3>You decide</h3>
+          <h3>You say yes</h3>
           <div className="story-scene story-decision">
             <Image src="/illustrations/landing/success.webp" width={58} height={58} alt="" unoptimized />
-            <span className="story-confirm"><ShieldCheck size={15} /> Confirm ticket</span>
-            <span className="story-created"><Check size={14} /> Ticket created</span>
+            <span className="story-confirm"><ShieldCheck size={15} /> Yes, send it</span>
+            <span className="story-created"><Check size={14} /> On the board</span>
           </div>
-          <p>The ticket exists only after you confirm this exact draft. Change your mind and it is dropped.</p>
+          <p>Only then is the ticket sent, and the maintenance team sees it on the board.</p>
         </li>
       </ol>
-      <p className="story-note">Example conversation with synthetic warehouse equipment.</p>
+      <p className="story-note">Example conversation with an example machine.</p>
     </section>
   );
 }

@@ -10,6 +10,5 @@ export type ApiOptions = {
   timeout?: number;
 };
 export function createApiClient(
-  base: string,
   fetcher?: typeof fetch,
 ): (path: string, options?: ApiOptions) => Promise<unknown>;

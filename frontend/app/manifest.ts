@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: SITE_NAME,
     short_name: SITE_NAME,
     description: SITE_DESCRIPTION,
-    start_url: "/playground",
+    start_url: "/report",
     display: "standalone",
     background_color: "#0d0d0f",
     theme_color: "#101010",

@@ -6,7 +6,7 @@ import { ArrowRight, Menu, X } from "lucide-react";
 
 const links = [
   { id: "how-it-works", label: "How it works" },
-  { id: "use-cases", label: "Use cases" },
+  { id: "use-cases", label: "Who uses it" },
   { id: "features", label: "Features" },
   { id: "trust", label: "Limits" },
   { id: "questions", label: "Questions" },
@@ -52,8 +52,8 @@ export function LandingNav() {
           <span>fennvox<span>.</span></span>
         </Link>
         <nav className="landing-quick-nav" aria-label="Landing navigation">{items}</nav>
-        <Link className="landing-ink-button filled nav-playground" href="/playground">
-          Open playground <ArrowRight size={15} />
+        <Link className="landing-ink-button filled nav-playground" href="/admin">
+          Admin sign in <ArrowRight size={15} />
         </Link>
         <button
           className="landing-mobile-toggle"
@@ -80,8 +80,8 @@ export function LandingNav() {
         <div className="landing-mobile-nav-inner">
           <div className="landing-mobile-nav-menu">
             {items}
-            <Link className="landing-ink-button filled" href="/playground" onClick={() => setOpen(false)}>
-              Open playground <ArrowRight size={15} />
+            <Link className="landing-ink-button filled" href="/admin" onClick={() => setOpen(false)}>
+              Admin sign in <ArrowRight size={15} />
             </Link>
           </div>
         </div>

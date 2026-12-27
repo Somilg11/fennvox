@@ -1,27 +1,19 @@
-/** Browser-safe diagnostics contain no cookies, headers or credentials. */
-export function connectionCloseMessage(event, stage = "handshake") {
-  const code = Number(event.code) || 1006;
-  const reason = String(event.reason || "").replace(/[\r\n]/g, " ").slice(0, 160);
-  const hint = code === 1008 ? "Check the session language, Origin, authorization cookie and session limit."
-    : code === 1013 ? "Speech or provider setup is unavailable. Check backend readiness."
-    : code === 1006 ? "The browser did not receive a close frame. Check backend reachability, localhost IPv4/IPv6 listeners and browser network permissions."
-    : "Reconnect to start a fresh session; saved history is retained.";
-  return `Connection closed during ${stage} (${code}${reason ? `: ${reason}` : ""}). ${hint}`;
+/** Every way a call can fail, as a code. The call page says it in the caller's language. */
+const MEDIA = {
+  NotAllowedError: "mic_blocked",
+  NotFoundError: "mic_missing",
+  NotReadableError: "mic_busy",
+  SecurityError: "insecure",
+};
+export function mediaProblem(error) {
+  return MEDIA[error?.name] ?? (error?.name === "LocalApiError" ? "offline" : "dropped");
 }
-/** Browser media failures use terse names; explain what the person can do about each. */
-export function mediaErrorMessage(error, stage) {
-  if (stage === "microphone permission") {
-    const messages = {
-      NotAllowedError:
-        "Microphone access is blocked. Allow it in the browser's site settings, or start a text session.",
-      NotFoundError:
-        "No microphone was found. Connect one, or start a text session.",
-      NotReadableError:
-        "The microphone is in use by another application. Close it and try again.",
-      SecurityError:
-        "The microphone needs a secure page. Open http://localhost:3000 or use HTTPS, or start a text session.",
-    };
-    if (messages[error?.name]) return messages[error.name];
-  }
-  return `${stage}: ${error instanceof Error && error.message ? error.message : "Audio unavailable"}`;
+/** Spaces and dashes are how people write numbers; the server wants digits only. */
+export function cleanPhone(value) {
+  const phone = value.replace(/[\s().-]/g, "");
+  return /^\+?[0-9]{10,15}$/.test(phone) ? phone : null;
+}
+/** Server codes for a failed turn are exception names; the caller only needs to try again. */
+export function callProblem(code) {
+  return ["not_ready", "time_limit", "caller"].includes(code) ? code : "retry";
 }

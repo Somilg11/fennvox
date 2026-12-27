@@ -1,6 +1,6 @@
 import Image from "next/image";
 
-export type EditorialScene = "engine" | "use-cases" | "metrics" | "features";
+export type EditorialScene = "engine" | "use-cases" | "features";
 
 /** Original raster illustrations physically sit behind the real UI panels.
  * They never cover text, interactive controls or functional previews. */

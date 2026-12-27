@@ -3,28 +3,32 @@ import { useState } from "react";
 
 const questions = [
   {
+    question: "Does a worker need an account or an app?",
+    answer: "No. The worker opens the company link in a phone browser, types a name and phone number once, and presses Start call. There is nothing to install and no login.",
+  },
+  {
+    question: "Which languages can workers speak?",
+    answer: "English, Hindi and Hinglish with Sarvam speech. Hinglish callers hear replies in Hindi. The local speech option supports English only.",
+  },
+  {
+    question: "Who can mark a ticket done?",
+    answer: "Only an admin who has signed in. Everyone else can read the board, but cannot change it. Each finished ticket shows who closed it and when.",
+  },
+  {
+    question: "Can workers call a phone number instead?",
+    answer: "Not yet. Today the call happens in the browser. A phone number for each company is planned, and it will raise tickets on the same board.",
+  },
+  {
+    question: "What happens to my name and phone number?",
+    answer: "Your name shows on the ticket board. Your phone number is shown only to your company’s admins, so they can call you back.",
+  },
+  {
+    question: "Does it know my machines?",
+    answer: "Yes, once an admin adds them. A new company starts with four example machines, so you can try a call straight away and replace them later.",
+  },
+  {
     question: "What do I need to run it?",
-    answer: "A Mac or Linux computer with Python 3.11 and Node.js 22, plus a Sarvam API key for the quickest setup. The local speech pipeline is available if you prefer to transcribe on your own machine.",
-  },
-  {
-    question: "Which languages can I speak?",
-    answer: "English, Hindi and Hinglish with Sarvam speech. The local speech pipeline supports English only. You choose the language before a session starts.",
-  },
-  {
-    question: "Can I use it without a microphone?",
-    answer: "Yes. Start a text session and type your report. The agent, the checks and the confirmation step are the same, and replies are still spoken aloud.",
-  },
-  {
-    question: "Does it connect to my real equipment?",
-    answer: "Not yet. This release works with four synthetic machines and creates local example tickets, so you can test the whole workflow safely.",
-  },
-  {
-    question: "Can agents I build create tickets?",
-    answer: "No. Your own agents answer questions from the knowledge you review. Only the built-in warehouse agent can prepare a ticket, and only you can confirm it.",
-  },
-  {
-    question: "Can my whole team use one installation?",
-    answer: "Not in this release. It is a single workspace on one computer. Shared hosting needs sign-in, encryption and separate data for each team first.",
+    answer: "A Mac or Linux computer with Python 3.11 and Node.js 22, plus a Sarvam API key for the quickest setup. Phones also need a secure web address that starts with https.",
   },
 ];
 

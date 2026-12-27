@@ -2,11 +2,10 @@
  * Scripts keep 'unsafe-inline' because these pages are prerendered: a nonce would force each
  * request to render dynamically. Origins, framing, plugins and form targets stay restricted.
  */
-export function securityHeaders({ api, site, development = false } = {}) {
-  const backend = new URL(api || "http://localhost:8000");
+export function securityHeaders({ site, development = false } = {}) {
   const page = new URL(site || "http://localhost:3000");
-  // Safari does not treat 'self' as covering WebSocket URLs, so name both socket origins.
-  const socket = (url) => url.origin.replace(/^http/, "ws");
+  // Safari does not treat 'self' as covering WebSocket URLs, so name the socket origin.
+  const socket = page.origin.replace(/^http/, "ws");
   const policy = {
     "default-src": ["'self'"],
     "script-src": [
@@ -17,7 +16,7 @@ export function securityHeaders({ api, site, development = false } = {}) {
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:"],
     "font-src": ["'self'", "data:"],
-    "connect-src": ["'self'", backend.origin, socket(backend), socket(page)],
+    "connect-src": ["'self'", socket],
     "media-src": ["'self'", "blob:"],
     "worker-src": ["'self'", "blob:"],
     "object-src": ["'none'"],

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export const alt = "Fennvox. Spoken reports. Verified action.";
+export const alt = "Fennvox. Machine broken? Just say it.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -31,11 +31,11 @@ export default async function OpenGraphImage() {
         fennvox.
       </div>
       <div style={{ display: "flex", flexDirection: "column", fontSize: 92, lineHeight: 1.1 }}>
-        <span>Spoken reports.</span>
-        <span>Verified action.</span>
+        <span>Machine broken?</span>
+        <span>Just say it.</span>
       </div>
       <div style={{ display: "flex", fontSize: 32, color: "#b4b4b4" }}>
-        Voice agents for frontline teams in English, Hindi and Hinglish
+        Voice helpdesk for factory workers in Hindi, English and Hinglish
       </div>
     </div>,
     size,

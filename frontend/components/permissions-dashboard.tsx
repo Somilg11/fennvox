@@ -41,7 +41,7 @@ const modes = [
 const contracts: Record<string, string[]> = {
   lookup_equipment: [
     "asset_id or equipment name",
-    "Returns synthetic equipment records",
+    "Returns machines from your list",
     "Unknown equipment returns no matches",
   ],
   list_existing_tickets: [
@@ -254,7 +254,7 @@ export function PermissionsDashboard() {
               ],
               [
                 "Grounded equipment records",
-                "Tools operate on synthetic assets. Unknown IDs cannot become verified equipment.",
+                "Only machines on your list can get a ticket. Unknown IDs cannot become verified equipment.",
               ],
               [
                 "Microphone and audio",

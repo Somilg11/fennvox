@@ -44,7 +44,7 @@ function title(event: TraceEvent) {
   return (
     {
       transcript:
-        event.data.role === "user" ? "Technician spoke" : "Response prepared",
+        event.data.role === "user" ? "Caller spoke" : "Response prepared",
       turn: "Turn finished",
       failure: "Response failed",
       interruption: "User interrupted",
@@ -93,7 +93,7 @@ export function SessionTrace({
           <div className="trace-board">
             <div className="trace-lanes">
               {[
-                [Mic, "Technician"],
+                [Mic, "Caller"],
                 [Activity, "Engine"],
                 [Wrench, "Tools"],
                 [Headphones, "Response"],
