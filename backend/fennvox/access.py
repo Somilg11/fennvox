@@ -36,6 +36,11 @@ def password_matches(password: str, saved: str | None) -> bool:
     return hmac.compare_digest(supplied, saved or UNKNOWN) and saved is not None
 
 
+def password_key(saved: str) -> str:
+    """Ties a sign-in to the current password without revealing its hash."""
+    return hashlib.sha256(saved.encode()).hexdigest()[:16]
+
+
 class Limiter:
     """Slows guessing down per company, because the proxy hides who is asking."""
 
@@ -62,6 +67,7 @@ class Limiter:
 class Admin:
     company: str
     name: str
+    key: str
 
 
 class Access:
@@ -75,6 +81,7 @@ class Access:
         payload = {
             "company": admin.company,
             "name": admin.name,
+            "key": admin.key,
             "until": int(time.time()) + LIFETIME,
         }
         body = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode()
@@ -89,4 +96,4 @@ class Access:
         payload = json.loads(base64.urlsafe_b64decode(body))
         if payload["until"] < time.time():
             return None
-        return Admin(payload["company"], payload["name"])
+        return Admin(payload["company"], payload["name"], payload.get("key", ""))

@@ -61,7 +61,20 @@ TOOL_SCHEMAS = [
     }
     for name, model in MODELS.items()
 ]
-# Clarification is a finite speech act. LLM prose never supplies business facts or action claims.
+# Neither writes anything. Asking is a finite speech act; answering uses only the saved notes.
+TOOL_SCHEMAS.append(
+    {
+        "type": "function",
+        "function": {
+            "name": "answer_from_notes",
+            "description": (
+                "Answer a question about the machine that was looked up, such as what it "
+                "is or how to set or use it. Never use it to report or raise a ticket."
+            ),
+            "parameters": {"type": "object", "properties": {}, "additionalProperties": False},
+        },
+    }
+)
 TOOL_SCHEMAS.append(
     {
         "type": "function",
@@ -93,7 +106,7 @@ QUESTIONS = {
 
 def asset_key(value: str) -> str:
     """Ignore separators only. Never use edit distance or infer an unknown identifier."""
-    normalized = re.sub(r"[\s-]+", "", unicodedata.normalize("NFKC", value)).casefold()
+    normalized = re.sub(r"[\s\-_/.]+", "", unicodedata.normalize("NFKC", value)).casefold()
     for spoken, latin in (("सीवी", "cv"), ("एसी", "ac"), ("डीके", "dk"), ("एफएल", "fl")):
         if normalized.startswith(spoken):
             normalized = latin + normalized[len(spoken) :]
@@ -108,20 +121,26 @@ def explicit_asset_ids(text: str, assets: list[dict]) -> list[str]:
         str(unicodedata.decimal(ch)) if ch.isdecimal() else ch for ch in normalized
     )
     aliases = {"cv": r"सी[\s-]*वी", "ac": r"ए[\s-]*सी", "dk": r"डी[\s-]*के", "fl": r"एफ[\s-]*एल"}
-    matches = []
+    found: list[tuple[int, int, str]] = []
     for row in assets:
-        asset = row["asset_id"]
-        parts = asset.casefold().split("-")
-        if len(parts) != 2:
+        # Lists mix styles: CV-04, M/C-12-A, PRESS 5, 1042. People say the parts, not marks.
+        parts = re.findall(r"[a-z]+|[0-9]+", row["asset_id"].casefold())
+        if not parts:
             continue
-        prefix, number = parts
-        prefix_pattern = re.escape(prefix)
-        if prefix in aliases:
-            prefix_pattern = f"(?:{prefix_pattern}|{aliases[prefix]})"
-        pattern = rf"(?<![a-z0-9]){prefix_pattern}[\s-]*{re.escape(number)}(?![a-z0-9])"
-        if re.search(pattern, normalized):
-            matches.append(asset)
-    return matches
+        spoken = [
+            f"(?:{part}|{aliases[part]})" if index == 0 and part in aliases else part
+            for index, part in enumerate(parts)
+        ]
+        pattern = r"(?<![a-z0-9])" + r"[\s\-_/.]*".join(spoken) + r"(?![a-z0-9])"
+        found += [(*match.span(), row["asset_id"]) for match in re.finditer(pattern, normalized)]
+    # "CV-04-A" also contains "CV-04": keep only the longest identifier at each place.
+    return list(
+        dict.fromkeys(
+            asset
+            for start, end, asset in found
+            if not any(a <= start and end <= b and b - a > end - start for a, b, _ in found)
+        )
+    )
 
 
 class PolicyBlocked(ValueError):
@@ -160,13 +179,34 @@ class Tools:
                 ]
             else:
                 query = " ".join(args["name"].casefold().split())
-                exact = [row for row in assets if " ".join(row["name"].casefold().split()) == query]
-                rows = exact or [row for row in assets if query in row["name"].casefold()]
+                names = {
+                    row["asset_id"]: [
+                        " ".join(name.casefold().split())
+                        for name in (row["name"], *row["details"].get("other_names", []))
+                    ]
+                    for row in assets
+                }
+                rows = (
+                    [row for row in assets if query in names[row["asset_id"]]]
+                    or [row for row in assets if any(query in n for n in names[row["asset_id"]])]
+                    # "The big belt near the dock" still contains the saved name "big belt".
+                    or [
+                        row
+                        for row in assets
+                        if any(f" {n} " in f" {query} " for n in names[row["asset_id"]])
+                    ]
+                )
             outcome = "found" if len(rows) == 1 else "ambiguous" if rows else "not_found"
             if len(rows) == 1:
                 self.current_asset = rows[0]["asset_id"]
                 self.verified.add(self.current_asset)
-            return {"equipment": rows, "outcome": outcome, "canonical_asset_id": self.current_asset}
+            # The saved notes stay out of history; only answer_from_notes reads them.
+            found = [{key: row[key] for key in ("asset_id", "name", "location")} for row in rows]
+            return {
+                "equipment": found,
+                "outcome": outcome,
+                "canonical_asset_id": self.current_asset,
+            }
         if name in ("list_existing_tickets", "draft_ticket"):
             canonical = next(
                 (item for item in self.verified if asset_key(item) == asset_key(args["asset_id"])),

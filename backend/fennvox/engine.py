@@ -17,7 +17,8 @@ import numpy as np
 from .audio import Endpoint, PCMProtocol
 from .company import Company
 from .config import Settings
-from .language import question, result_speech
+from .language import NO_NOTES, question, result_speech
+from .machine_details import usable
 from .metering import TurnMeter
 from .models import Models, VADState
 from .provider import Provider, ToolCall
@@ -26,6 +27,7 @@ from .store import now
 from .tools import QUESTIONS, PolicyBlocked, Tools, asset_key, explicit_asset_ids
 
 logger = logging.getLogger("fennvox.engine")
+HOW_TO = re.compile(r"\bhow (?:do|to|can|should)\b|\bkaise\b|कैसे")
 STATES = {"idle", "listening", "transcribing", "thinking", "speaking", "interrupted", "error"}
 YES = r"(?:yes|haan ji|haan|han|जी हाँ|जी हां|हाँ|हां)"
 CONFIRM = re.compile(
@@ -47,6 +49,7 @@ class Session:
         session_id: str | None = None,
         language: str | None = None,
         caller: dict[str, str] | None = None,
+        agent_asset: dict | None = None,
     ) -> None:
         self.id = session_id or str(uuid.uuid4())
         self.settings, self.store, self.models, self.provider = settings, store, models, provider
@@ -58,6 +61,11 @@ class Session:
         )
         self.language = language or settings.language
         self.caller = caller or {}
+        self.agent_asset = agent_asset or {
+            "id": "warehouse",
+            "name": "Warehouse maintenance",
+            "mode": "maintenance",
+        }
         self.vad = EnergyVAD() if settings.provider == "sarvam" else VADState(models.vad)
         self.history: list[dict[str, Any]] = []
         self.task: asyncio.Task | None = None
@@ -74,6 +82,7 @@ class Session:
         self.intake_issue: str | None = None
         self.intake_urgency: str | None = None
         self.last_question: str | None = None
+        self.asked_details: list[str] = []
         self.technician_reports: list[str] = []
         self.meter_tasks: set[asyncio.Task] = set()
 
@@ -112,7 +121,13 @@ class Session:
         await self.store.event(
             self.id,
             "session_metadata",
-            {"language": self.language},
+            {
+                "language": self.language,
+                "agent_asset_id": self.agent_asset["id"],
+                "agent_asset_name": self.agent_asset["name"],
+                "agent_asset_mode": self.agent_asset["mode"],
+                "agent_asset_revision": self.agent_asset.get("updated_at"),
+            },
         )
         await self.emit(
             "ready",
@@ -231,7 +246,14 @@ class Session:
                     return
                 await self.emit("transcript", role="user", text=text, final=True)
                 await self.store.event(self.id, "transcript", {"role": "user", "text": text})
-                self.remember_report(text)
+                explicit_ids = explicit_asset_ids(text, await self.store.machines())
+                # Naming a machine is a correction, not the answer to a question about this one.
+                answered = (
+                    self.last_question == "detail"
+                    and not explicit_ids
+                    and not text.strip().endswith("?")
+                )
+                self.remember_report(text, detail=answered)
                 # A correction revokes the previous confirmation target; new facts need review.
                 if (
                     self.tools.active_draft
@@ -249,9 +271,21 @@ class Session:
                 self.history = turn_history
                 self.trim_history(turn_history)
                 await self.status("thinking")
-                explicit_ids = explicit_asset_ids(text, await self.store.machines())
                 active = self.tools.active_draft
-                if active and (draft_id == active or self.confirms(text)):
+                if self.agent_asset["mode"] == "conversation":
+                    start = time.perf_counter()
+                    meter.metrics["llm_calls"] = 1
+                    try:
+                        answer = await self.provider.answer_profile(
+                            self.agent_asset, turn_history, self.language, meter.add_usage
+                        )
+                    finally:
+                        meter.metrics["llm_ms"] = (time.perf_counter() - start) * 1000
+                    if not self.current(rid):
+                        return
+                    await self.speak(rid, answer)
+                    turn_history.append({"role": "assistant", "content": answer})
+                elif active and (draft_id == active or self.confirms(text)):
                     self.tools.confirmed = active
                     result = await self.execute_tool(
                         "create_ticket", {"draft_id": active, "confirmation": True}
@@ -261,6 +295,7 @@ class Session:
                     if result.get("ticket"):
                         self.intake_issue = self.intake_urgency = None
                         self.last_question = None
+                        self.asked_details = []
                     elif result.get("error_code") == "policy_blocked":
                         meter.outcome = "policy_blocked"
                 elif len(explicit_ids) > 1:
@@ -272,11 +307,17 @@ class Session:
                 else:
                     seen: dict[tuple[str, str], dict] = {}
                     next_call: tuple[str, dict[str, Any]] | None = None
+                    # What was looked up, not said yet: a simple question gets only its answer.
+                    unsaid: str | None = None
                     call: ToolCall
                     message: dict[str, Any]
                     args: dict[str, Any]
-                    if self.tools.current_asset and self.intake_issue and self.intake_urgency:
-                        if text.strip().casefold().strip(" .!?") in {
+                    if (
+                        self.tools.current_asset
+                        and self.intake_issue
+                        and (self.intake_urgency or answered)
+                    ):
+                        if answered or text.strip().casefold().strip(" .!?") in {
                             "low",
                             "normal",
                             "high",
@@ -367,12 +408,24 @@ class Session:
                                     }
                                 ],
                             }
+                        if unsaid and call["name"] != "answer_from_notes":
+                            await self.speak(rid, unsaid)
+                        unsaid = None
                         if call["name"] == "ask":
                             args = call["arguments"]
                             if set(args) != {"field"} or args["field"] not in QUESTIONS:
                                 raise ValueError("Invalid clarification")
                             self.last_question = args["field"]
                             answer = question(args["field"], self.language)
+                            await self.speak(rid, answer)
+                            turn_history.append({"role": "assistant", "content": answer})
+                            break
+                        if call["name"] == "answer_from_notes":
+                            answer = await self.answer_from_notes(turn_history, meter)
+                            if not self.current(rid):
+                                return
+                            # A yes after this is not a yes to a ticket.
+                            self.last_question = self.last_question or "help"
                             await self.speak(rid, answer)
                             turn_history.append({"role": "assistant", "content": answer})
                             break
@@ -420,7 +473,15 @@ class Session:
                                 },
                             ]
                         )
-                        await self.speak(rid, result_speech(call["name"], result, self.language))
+                        words = result_speech(call["name"], result, self.language)
+                        if (
+                            call["name"] == "lookup_equipment"
+                            and result.get("outcome") == "found"
+                            and not self.intake_issue
+                        ):
+                            unsaid = words
+                        else:
+                            await self.speak(rid, words)
                         if result.get("error_code") == "policy_blocked":
                             meter.outcome = "policy_blocked"
                         if (
@@ -435,6 +496,15 @@ class Session:
                         if call["name"] == "list_existing_tickets" and "tickets" in result:
                             if result["tickets"]:
                                 break  # Existing ticket evidence: never create a duplicate.
+                            if self.intake_issue:
+                                detail = await self.next_detail(meter)
+                                if not self.current(rid):
+                                    return
+                                if detail:
+                                    self.last_question = "detail"
+                                    await self.speak(rid, detail)
+                                    turn_history.append({"role": "assistant", "content": detail})
+                                    break
                             if (
                                 self.intake_issue
                                 and self.intake_urgency
@@ -517,11 +587,60 @@ class Session:
                 )
                 await self.status("listening")
 
-    def remember_report(self, text: str) -> None:
+    async def current_machine(self) -> dict[str, Any] | None:
+        machines = await self.store.machines()
+        return next((m for m in machines if m["asset_id"] == self.tools.current_asset), None)
+
+    async def answer_from_notes(self, history: list[dict], meter: TurnMeter) -> str:
+        machine = await self.current_machine()
+        if machine is None:
+            self.last_question = "asset"
+            return question("asset", self.language)
+        notes = usable(machine["details"])
+        if not notes:
+            return NO_NOTES[self.language]
+        notes = {"name": machine["name"], "place": machine["location"], **notes}
+        return await self.timed_words(
+            self.provider.answer_machine(notes, history, self.language, meter.add_usage), meter
+        )
+
+    async def next_detail(self, meter: TurnMeter) -> str | None:
+        """Up to two of the admin's own questions, so the mechanic knows more beforehand."""
+        machine = await self.current_machine()
+        questions = (machine or {}).get("details", {}).get("questions", [])[:2]
+        left = [item for item in questions if item not in self.asked_details]
+        if not left or len(self.asked_details) >= 2:
+            return None
+        self.asked_details.append(left[0])
+        if self.language == "en-IN":
+            return left[0]
+        try:
+            return await self.timed_words(
+                self.provider.translate(left[0], self.language, meter.add_usage), meter
+            )
+        except Exception as exc:
+            # The question still helps in the admin's language, and the report must not stop here.
+            logger.warning("A machine question was not translated: %s", type(exc).__name__)
+            return left[0]
+
+    async def timed_words(self, words: Awaitable[str], meter: TurnMeter) -> str:
+        start = time.perf_counter()
+        meter.metrics["llm_calls"] = meter.metrics.get("llm_calls", 0) + 1
+        try:
+            return await words
+        finally:
+            elapsed = (time.perf_counter() - start) * 1000
+            meter.metrics["llm_ms"] = meter.metrics.get("llm_ms", 0) + elapsed
+
+    def remember_report(self, text: str, detail: bool = False) -> None:
         """Retain only technician text, never derive incident facts from tool output."""
         self.technician_reports = [*self.technician_reports[-3:], text[:1000]]
         lowered = text.casefold()
-        if re.search(
+        if HOW_TO.search(lowered) and not detail:
+            pass  # A question about using the machine is answered, never turned into a ticket.
+        elif detail and self.intake_issue:
+            self.intake_issue = f"{self.intake_issue} {text}"[:600]
+        elif re.search(
             (
                 r"grind|nois|overheat|leak|vibrat|stopp|broken|fault|खराब|आवाज़|आवाज|रिसाव|गर्म|दिक्कत|"
                 r"aawaz|awaz|kharab|band ho|smoke|stuck|not working|not moving|fail|damage|"
@@ -563,6 +682,8 @@ class Session:
         await self.emit("tool", name=name, call_id=call_id, status="running", arguments=arguments)
         tool_started = time.perf_counter()
         try:
+            if self.agent_asset["mode"] != "maintenance":
+                raise PolicyBlocked(name)
             result = await self.tools.run(name, arguments)
         except PolicyBlocked as exc:
             result = {

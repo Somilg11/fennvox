@@ -53,6 +53,8 @@ def test_oversized_bodies_are_rejected_with_and_without_a_declared_length(client
         ("POST", "/api/sign-in"),
         ("POST", "/api/sign-up"),
         ("POST", "/api/machines"),
+        ("PATCH", "/api/company"),
+        ("POST", "/api/company/password"),
         ("DELETE", "/api/machines/CV-04"),
         ("POST", "/api/sign-out"),
         ("POST", "/api/tickets/any/done"),

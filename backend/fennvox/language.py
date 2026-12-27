@@ -10,6 +10,12 @@ HINDI_QUESTIONS = {
     "clarify": "मैं उपकरण खोज सकता हूँ और रखरखाव टिकट का ड्राफ्ट बना सकता हूँ। क्या समस्या है?",
 }
 
+NO_NOTES = {
+    "en-IN": "I have no notes about that for this machine. Please ask your supervisor.",
+    "hi-IN": "इस मशीन के बारे में यह जानकारी मेरे पास नहीं है। अपने सुपरवाइज़र से पूछिए।",
+    "hinglish": "Is machine ki yeh jaankari mere paas nahi hai. Apne supervisor se poochhiye.",
+}
+
 
 def question(field: str, language: str) -> str:
     return QUESTIONS[field] if language == "en-IN" else HINDI_QUESTIONS[field]

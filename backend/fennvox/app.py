@@ -7,9 +7,9 @@ import time
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.websockets import WebSocketDisconnect
 
@@ -20,16 +20,20 @@ from .access import (
     Admin,
     Limiter,
     hash_password,
+    password_key,
     password_matches,
 )
-from .company import Company
+from .agent_assets import AgentProfile, BuilderRequest, build_agent, groq_key
+from .company import MAX_MACHINES, Company
 from .config import Settings
 from .engine import Session
 from .http_guard import HttpGuard
+from .insights import Insights
+from .machine_details import DraftRequest, MachineDetails, draft_details
 from .models import Models
 from .policy import PolicyUpdate
 from .provider import Provider
-from .store import Store, name_key
+from .store import Store
 
 logger = logging.getLogger("fennvox.app")
 settings = Settings()
@@ -38,6 +42,7 @@ models = Models(settings)
 provider = Provider(settings)
 access: Access
 limiter = Limiter()
+authoring_lock = asyncio.Lock()
 active: set[str] = set()
 
 
@@ -83,24 +88,36 @@ def admin(request: Request) -> Admin:
     return found
 
 
+async def signed_in_company(found: Admin | None) -> Company | None:
+    """None once the company is gone or its password changed after this sign-in."""
+    rows = await store.query(
+        "SELECT id,name,password FROM companies WHERE id=?", (found.company if found else "",)
+    )
+    if not found or not rows or password_key(rows[0]["password"]) != found.key:
+        return None
+    return store.bind(rows[0]["id"], rows[0]["name"])
+
+
 async def own_company(found: Annotated[Admin, Depends(admin)]) -> Company:
     """The signed-in admin's company, and the only one their requests can reach."""
-    company = await store.company(found.company)
+    company = await signed_in_company(found)
     if company is None:
         raise HTTPException(401, "Sign in first")
     return company
 
 
-async def linked_company(company_id: str) -> Company:
-    company = await store.company(company_id)
-    if company is None:
-        raise HTTPException(404, "This link does not belong to any company")
-    return company
-
-
 SignedIn = Annotated[Admin, Depends(admin)]
 Own = Annotated[Company, Depends(own_company)]
-Linked = Annotated[Company, Depends(linked_company)]
+
+
+async def developer_view(company: Own) -> Insights:
+    """Showcase views exist only in developer mode, and only for the signed-in company."""
+    if not settings.developer_mode:
+        raise HTTPException(404, "Developer mode is off")
+    return Insights(company.path, company.id, company.name)
+
+
+Developer = Annotated[Insights, Depends(developer_view)]
 
 
 def same_origin(request: Request) -> None:
@@ -112,13 +129,30 @@ class Body(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+# Sign-in ignores capitals and spaces around the address.
+Email = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        to_lower=True,
+        max_length=254,
+        pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+    ),
+]
+
+
 class SignInRequest(Body):
-    company: str = Field(min_length=2, max_length=60)
-    name: str = Field(min_length=1, max_length=60)
+    email: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, to_lower=True, min_length=2, max_length=254),
+    ]
     password: str = Field(min_length=1, max_length=200)
 
 
-class SignUpRequest(SignInRequest):
+class SignUpRequest(Body):
+    company: str = Field(min_length=2, max_length=60)
+    name: str = Field(min_length=1, max_length=60)
+    email: Email
     password: str = Field(min_length=8, max_length=200)
 
 
@@ -127,9 +161,31 @@ class FinishRequest(Body):
 
 
 class MachineRequest(Body):
-    asset_id: str = Field(min_length=2, max_length=20, pattern=r"^[A-Za-z0-9][A-Za-z0-9 -]*$")
+    asset_id: str = Field(min_length=2, max_length=20, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ./_-]*$")
     name: str = Field(min_length=2, max_length=60)
     location: str = Field(min_length=1, max_length=60)
+    details: MachineDetails | None = None
+
+
+class ImportRequest(Body):
+    machines: list[MachineRequest] = Field(min_length=1, max_length=MAX_MACHINES)
+
+
+PublicLink = Annotated[str, Field(min_length=6, max_length=60, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+
+
+class CompanyUpdate(Body):
+    name: str | None = Field(default=None, min_length=2, max_length=60)
+    phone: str | None = Field(default=None, pattern=r"^(\+?[0-9]{3,15})?$")
+    email: Email | None = None
+    admin_name: str | None = Field(default=None, min_length=1, max_length=60)
+    call_link: PublicLink | None = None
+    board_link: PublicLink | None = None
+
+
+class PasswordRequest(Body):
+    current: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=8, max_length=200)
 
 
 class Caller(Body):
@@ -137,20 +193,22 @@ class Caller(Body):
 
     type: Literal["hello"]
     name: str = Field(min_length=2, max_length=60)
-    phone: str = Field(pattern=r"^\+?[0-9]{10,15}$")
+    phone: str = Field(default="", pattern=r"^(\+?[0-9]{10,15})?$")
 
 
-def admit(request: Request, response: Response, company: Company, name: str) -> dict:
+async def admit(
+    request: Request, response: Response, company: Company, name: str, saved: str
+) -> dict:
     response.set_cookie(
         COOKIE,
-        access.issue(Admin(company.id, name)),
+        access.issue(Admin(company.id, name, password_key(saved))),
         httponly=True,
         samesite="strict",
         secure=request.headers.get("origin", "").startswith("https://"),
         max_age=LIFETIME,
         path="/",
     )
-    return {"name": name, "company": {"id": company.id, "name": company.name}}
+    return {"name": name, "company": await company.details()}
 
 
 def slow_down(key: str) -> None:
@@ -165,22 +223,27 @@ async def sign_up(body: SignUpRequest, request: Request, response: Response) -> 
     slow_down("sign-up")
     password = await asyncio.to_thread(hash_password, body.password)
     try:
-        company = await store.add_company(body.company, password)
+        company = await store.add_company(body.company, password, body.email, body.name)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
-    return admit(request, response, company, body.name)
+    return await admit(request, response, company, body.name, password)
 
 
 @app.post("/api/sign-in", dependencies=[Depends(local), Depends(same_origin)])
 async def sign_in(body: SignInRequest, request: Request, response: Response) -> dict:
-    key = f"sign-in:{name_key(body.company)}"
+    key = f"sign-in:{body.email}"
     slow_down(key)
-    account = await store.account(body.company)
+    account = await store.account(body.email)
     saved = account["password"] if account else None
-    if not await asyncio.to_thread(password_matches, body.password, saved) or not account:
-        raise HTTPException(400, "Wrong company name or password")
+    if (
+        not await asyncio.to_thread(password_matches, body.password, saved)
+        or not account
+        or not saved
+    ):
+        raise HTTPException(400, "Wrong email or password")
     limiter.clear(key)
-    return admit(request, response, store.bind(account["id"], account["name"]), body.name)
+    company = store.bind(account["id"], account["name"])
+    return await admit(request, response, company, account["admin_name"] or account["name"], saved)
 
 
 @app.post("/api/sign-out", dependencies=[Depends(local), Depends(same_origin)])
@@ -191,7 +254,7 @@ async def sign_out(response: Response) -> dict:
 
 @app.get("/api/me")
 async def me(found: SignedIn, company: Own) -> dict:
-    return {"name": found.name, "company": {"id": company.id, "name": company.name}}
+    return {"name": found.name, "company": await company.details()}
 
 
 @app.get("/api/health", dependencies=[Depends(local)])
@@ -207,14 +270,59 @@ async def health() -> dict:
     }
 
 
-@app.get("/api/companies/{company_id}", dependencies=[Depends(local)])
-async def public_company(company: Linked) -> dict:
-    return {"name": company.name}
+async def linked_company(page: str, link: str) -> tuple[Company, dict]:
+    company = await store.linked(page, link)
+    if company is None:
+        raise HTTPException(404, "This link does not belong to any company")
+    details = await company.details()
+    # Each public page points to the other, and to the helpline when there is one.
+    public = {key: details[key] for key in ("name", "phone", "call_link", "board_link")}
+    return company, public
 
 
-@app.get("/api/companies/{company_id}/board", dependencies=[Depends(local)])
-async def public_board(company: Linked) -> dict:
-    return await company.ticket_board()
+@app.get("/api/links/call/{link}", dependencies=[Depends(local)])
+async def call_page(link: str) -> dict:
+    return (await linked_company("call", link))[1]
+
+
+@app.get("/api/links/board/{link}", dependencies=[Depends(local)])
+async def board_page(link: str) -> dict:
+    company, public = await linked_company("board", link)
+    return {**await company.ticket_board(), **public}
+
+
+@app.patch("/api/company", dependencies=[Depends(same_origin)])
+async def update_company(
+    body: CompanyUpdate, request: Request, response: Response, found: SignedIn, company: Own
+) -> dict:
+    changes = body.model_dump(exclude_unset=True)
+    required = {key: value for key, value in changes.items() if key != "phone"}
+    if not changes or None in required.values():
+        raise HTTPException(422, "Nothing to change")
+    if "phone" in changes:
+        changes["phone"] = changes["phone"] or None
+    try:
+        await company.update_details(changes)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    # The cookie carries the name written on finished tickets.
+    name = body.admin_name or found.name
+    saved = (await store.query("SELECT password FROM companies WHERE id=?", (company.id,)))[0]
+    return (await admit(request, response, company, name, saved["password"]))["company"]
+
+
+@app.post("/api/company/password", dependencies=[Depends(same_origin)])
+async def change_password(
+    body: PasswordRequest, request: Request, response: Response, found: SignedIn, company: Own
+) -> dict:
+    """Signs out every other browser, because their cookies name the old password."""
+    slow_down(f"password:{company.id}")
+    saved = (await store.query("SELECT password FROM companies WHERE id=?", (company.id,)))[0]
+    if not await asyncio.to_thread(password_matches, body.current, saved["password"]):
+        raise HTTPException(400, "The current password is wrong")
+    changed = await asyncio.to_thread(hash_password, body.password)
+    await store.execute("UPDATE companies SET password=? WHERE id=?", (changed, company.id))
+    return await admit(request, response, company, found.name, changed)
 
 
 @app.get("/api/board")
@@ -241,16 +349,38 @@ async def machines(company: Own) -> list:
     return await company.machines()
 
 
-@app.post("/api/machines", dependencies=[Depends(same_origin)])
-async def add_machine(body: MachineRequest, company: Own) -> list:
+@app.get("/api/machines/draft")
+async def machine_drafts(_: SignedIn) -> dict:
+    return {"ready": bool(groq_key())}
+
+
+@app.post("/api/machines/draft", dependencies=[Depends(same_origin)])
+async def draft_machine(body: DraftRequest, company: Own) -> dict:
+    """Groq proposes the details from the admin's own words. The admin saves them, or not."""
+    if not groq_key():
+        raise HTTPException(503, "Add GROQ_API_KEY to the server settings to use this")
+    if authoring_lock.locked():
+        raise HTTPException(429, "Another draft is being written. Try again in a moment")
+    slow_down(f"draft:{company.id}")
     try:
-        await company.add_machine(body.asset_id.upper(), body.name, body.location)
+        async with authoring_lock:
+            return (await draft_details(body, settings.asset_builder_model)).model_dump()
+    except Exception as exc:
+        logger.warning("Machine draft failed: %s", type(exc).__name__)
+        raise HTTPException(502, "Groq could not write this. Try again, or fill it in") from None
+
+
+@app.post("/api/machines", dependencies=[Depends(same_origin)])
+async def save_machines(body: ImportRequest, company: Own) -> dict:
+    """One form or a whole spreadsheet: known IDs are updated, new ones added."""
+    rows = [{**row.model_dump(), "asset_id": row.asset_id.upper()} for row in body.machines]
+    try:
+        return await company.save_machines(rows)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
-    return await company.machines()
 
 
-@app.delete("/api/machines/{asset_id}", dependencies=[Depends(same_origin)])
+@app.delete("/api/machines/{asset_id:path}", dependencies=[Depends(same_origin)])
 async def remove_machine(asset_id: str, company: Own) -> list:
     if not await company.remove_machine(asset_id):
         raise HTTPException(404, "This machine is already gone")
@@ -279,6 +409,91 @@ async def session_detail(session_id: str, company: Own) -> dict:
     if result is None:
         raise HTTPException(404, "Call not found")
     return result
+
+
+@app.get("/api/engine")
+async def engine(_: Developer) -> dict:
+    return {
+        "ready": models.ready and provider.configured,
+        "models_ready": models.ready,
+        "provider_ready": provider.configured,
+        "model_error": models.error,
+        "provider": settings.provider,
+        "model": settings.model,
+        "silence_ms": settings.silence_ms,
+        "active_sessions": len(active),
+        "language": settings.language,
+        "languages": ["en-IN", "hi-IN", "hinglish"] if settings.provider == "sarvam" else ["en-IN"],
+        "speech_backend": "sarvam" if settings.provider == "sarvam" else "local",
+        "stt_model": settings.sarvam_stt_model if settings.provider == "sarvam" else "whisper",
+        "tts_model": settings.sarvam_tts_model if settings.provider == "sarvam" else "piper",
+        "endpointing": "energy threshold" if settings.provider == "sarvam" else "Silero VAD",
+    }
+
+
+@app.get("/api/operations")
+async def operations(insights: Developer) -> dict:
+    return await insights.operations_report()
+
+
+@app.get("/api/analytics")
+async def analytics(insights: Developer) -> dict:
+    return await insights.analytics()
+
+
+@app.get("/api/usage")
+async def usage(insights: Developer, days: int = Query(default=30, ge=1, le=90)) -> dict:
+    return await insights.usage_report(days)
+
+
+@app.get("/api/agent-assets")
+async def agent_assets(insights: Developer) -> dict:
+    return {"assets": await insights.agent_assets(), "builder_ready": bool(groq_key())}
+
+
+@app.post("/api/agent-assets/generate", dependencies=[Depends(same_origin)])
+async def generate_agent_asset(body: BuilderRequest, _: Developer) -> dict:
+    if not groq_key():
+        raise HTTPException(503, "Add GROQ_API_KEY to the server environment")
+    if authoring_lock.locked():
+        raise HTTPException(429, "An asset is already being generated")
+    try:
+        async with authoring_lock:
+            draft = await build_agent(
+                body.descriptions,
+                settings.asset_builder_model,
+                questions_history=body.questions_history,
+                base_profile=body.base_profile.model_dump() if body.base_profile else None,
+            )
+            return draft.model_dump()
+    except Exception as exc:
+        logger.warning("Agent authoring failed: %s", type(exc).__name__)
+        raise HTTPException(
+            502, f"Groq could not generate a valid draft ({type(exc).__name__})"
+        ) from None
+
+
+@app.post("/api/agent-assets", dependencies=[Depends(same_origin)])
+async def create_agent_asset(body: AgentProfile, insights: Developer) -> dict:
+    try:
+        return await insights.save_agent_asset(body.model_dump())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+
+
+@app.patch("/api/agent-assets/{asset_id}", dependencies=[Depends(same_origin)])
+async def update_agent_asset(asset_id: str, body: AgentProfile, insights: Developer) -> dict:
+    try:
+        return await insights.save_agent_asset(body.model_dump(), asset_id)
+    except ValueError:
+        raise HTTPException(404, "Editable agent asset not found") from None
+
+
+@app.delete("/api/agent-assets/{asset_id}", dependencies=[Depends(same_origin)])
+async def delete_agent_asset(asset_id: str, insights: Developer) -> dict:
+    if not await insights.delete_agent_asset(asset_id):
+        raise HTTPException(404, "Deletable agent asset not found")
+    return {"deleted": asset_id}
 
 
 @app.websocket("/ws")
@@ -327,17 +542,30 @@ async def run_session(websocket: WebSocket) -> None:
     ):
         await websocket.close(code=1008, reason="Unsupported session language")
         return
-    company = await store.company(websocket.query_params.get("company", ""))
+    company = await store.linked("call", websocket.query_params.get("company", ""))
     if company is None:
         await websocket.close(code=1008, reason="Unknown company")
         return
     try:
         hello = await asyncio.wait_for(websocket.receive_text(), timeout=10)
         caller = Caller.model_validate_json(hello[:1000])
-    except (ValidationError, TimeoutError, KeyError):
+        # Only the playground may call without a phone number or pick another agent.
+        signed_in = await signed_in_company(access.read(websocket.cookies.get(COOKIE, "")))
+        developer = bool(settings.developer_mode and signed_in and signed_in.id == company.id)
+        if not caller.phone and not developer:
+            raise ValueError("Phone missing")
+    except (ValueError, TimeoutError, KeyError):
         await send({"type": "error", "message": "Name and phone are needed", "code": "caller"})
         await websocket.close(code=1008)
         return
+    agent_asset = None
+    if developer:
+        asset_id = websocket.query_params.get("agent_asset", "warehouse")
+        insights = Insights(company.path, company.id, company.name)
+        agent_asset = await insights.agent_asset(asset_id) if len(asset_id) <= 64 else None
+        if agent_asset is None:
+            await websocket.close(code=1008, reason="Agent asset not found")
+            return
     session = Session(
         settings,
         company,
@@ -346,6 +574,7 @@ async def run_session(websocket: WebSocket) -> None:
         send,
         language=language,
         caller={"name": caller.name, "phone": caller.phone},
+        agent_asset=agent_asset,
     )
     queue: asyncio.Queue[bytes | dict[str, Any]] = asyncio.Queue(maxsize=32)
     start = time.monotonic()

@@ -9,7 +9,9 @@ import sqlite3
 import uuid
 from typing import Any
 
-from .store import Store, now
+from .store import Store, name_key, now
+
+MAX_MACHINES = 1000
 
 
 class Company(Store):
@@ -19,23 +21,76 @@ class Company(Store):
         self.name = name
 
     async def machines(self) -> list[dict[str, Any]]:
-        return await self.query(
-            "SELECT asset_id,name,location FROM machines WHERE company_id=? ORDER BY asset_id",
+        rows = await self.query(
+            "SELECT asset_id,name,location,details FROM machines WHERE company_id=? "
+            "ORDER BY asset_id",
             (self.id,),
         )
+        return [{**row, "details": json.loads(row["details"] or "{}")} for row in rows]
 
-    async def add_machine(self, asset_id: str, name: str, location: str) -> None:
+    async def save_machines(self, machines: list[dict[str, Any]]) -> dict[str, Any]:
+        """Add new machines and update known ones, all or nothing. No details means keep them."""
         from .tools import asset_key
 
-        machines = await self.machines()
-        if len(machines) >= 500:
-            raise ValueError("A company can have up to 500 machines")
-        # A caller cannot say the difference between CV-04 and CV 04.
-        if any(asset_key(machine["asset_id"]) == asset_key(asset_id) for machine in machines):
-            raise ValueError("A machine with this ID already exists")
-        await self.execute(
-            "INSERT INTO machines VALUES (?,?,?,?)", (self.id, asset_id, name, location)
+        added = 0
+        async with self.connect() as db:
+            await db.execute("BEGIN IMMEDIATE")
+            cursor = await db.execute(
+                "SELECT asset_id FROM machines WHERE company_id=?", (self.id,)
+            )
+            # A caller cannot say the difference between CV-04 and CV 04.
+            known = {asset_key(row["asset_id"]): row["asset_id"] for row in await cursor.fetchall()}
+            seen: set[str] = set()
+            for machine in machines:
+                key = asset_key(machine["asset_id"])
+                if key in seen:
+                    raise ValueError(f"{machine['asset_id']} is in the list twice")
+                seen.add(key)
+                added += key not in known
+                await db.execute(
+                    "INSERT INTO machines(company_id,asset_id,name,location,details) "
+                    "VALUES (?,?,?,?,?) ON CONFLICT(company_id,asset_id) DO UPDATE SET "
+                    "name=excluded.name,location=excluded.location,"
+                    "details=COALESCE(excluded.details,details)",
+                    (
+                        self.id,
+                        known.setdefault(key, machine["asset_id"]),
+                        machine["name"],
+                        machine["location"],
+                        json.dumps(machine["details"], ensure_ascii=False)
+                        if machine.get("details") is not None
+                        else None,
+                    ),
+                )
+            if len(known) > MAX_MACHINES:
+                raise ValueError(f"A company can have up to {MAX_MACHINES} machines")
+            await db.commit()
+        return {
+            "added": added,
+            "updated": len(machines) - added,
+            "machines": await self.machines(),
+        }
+
+    async def details(self) -> dict[str, Any]:
+        rows = await self.query(
+            "SELECT id,name,phone,call_link,board_link,email,admin_name FROM companies WHERE id=?",
+            (self.id,),
         )
+        return rows[0]
+
+    async def update_details(self, changes: dict[str, str | None]) -> None:
+        """Only names from the settings model reach this statement."""
+        if "name" in changes:
+            changes = {**changes, "name_key": name_key(changes["name"] or "")}
+        try:
+            await self.execute(
+                f"UPDATE companies SET {','.join(f'{column}=?' for column in changes)} WHERE id=?",
+                (*changes.values(), self.id),
+            )
+        except sqlite3.IntegrityError as exc:
+            text = str(exc)
+            what = "name" if "name_key" in text else "email" if "email" in text else "link"
+            raise ValueError(f"Another company already uses this {what}") from None
 
     async def remove_machine(self, asset_id: str) -> bool:
         """Its past tickets stay on the board, under the machine ID."""

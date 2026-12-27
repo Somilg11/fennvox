@@ -14,9 +14,13 @@ PASSWORD = "test-password"
 HELLO = {"type": "hello", "name": "Ravi", "phone": "9876543210"}
 
 
+def email(company):
+    return f"admin@{company.lower().replace(' ', '-')}.example"
+
+
 def sign_up(client, company="Acme Steel"):
     """Create a company, stay signed in as its admin and return its ID."""
-    body = {"company": company, "name": "Asha", "password": PASSWORD}
+    body = {"company": company, "name": "Asha", "email": email(company), "password": PASSWORD}
     response = client.post("/api/sign-up", json=body, headers=ORIGIN)
     assert response.status_code == 200, response.text
     return response.json()["company"]["id"]
@@ -28,6 +32,7 @@ def known_settings(monkeypatch):
     from fennvox import app
 
     monkeypatch.setattr(app.settings, "allow_signup", True)
+    monkeypatch.setattr(app.settings, "developer_mode", True)
     monkeypatch.setattr(app, "limiter", app.Limiter())
     monkeypatch.setattr(app.settings, "origin", ORIGIN["origin"])
 

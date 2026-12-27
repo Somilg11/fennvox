@@ -1,12 +1,12 @@
 import sqlite3
 
 import pytest
-from conftest import HELLO, ORIGIN, PASSWORD, sign_up
+from conftest import HELLO, ORIGIN, PASSWORD, email, sign_up
 from fastapi.testclient import TestClient
 from fennvox import app as module
 from fennvox.access import Access, Admin, hash_password, password_matches
 from fennvox.store import Store
-from fennvox.tools import Tools
+from fennvox.tools import Tools, explicit_asset_ids
 from starlette.websockets import WebSocketDisconnect
 
 REPORT = {"asset_id": "CV-04", "issue": "Conveyor is grinding", "reported_urgency": "high"}
@@ -32,7 +32,7 @@ def client(tmp_path, monkeypatch):
 
 
 def sign_in(client, company="Acme Steel", password=PASSWORD):
-    body = {"company": company, "name": "Asha", "password": password}
+    body = {"email": email(company).upper(), "password": password}
     return client.post("/api/sign-in", json=body, headers=ORIGIN).status_code
 
 
@@ -73,9 +73,9 @@ async def test_first_company_adopts_records_from_before_companies(tmp_path):
 
 
 async def test_companies_never_share_tickets_calls_machines_or_rules(client):
-    acme = await module.store.company(sign_up(client))
+    acme = await module.store.linked("call", sign_up(client))
     ticket = await raise_ticket(acme)
-    other = await module.store.company(sign_up(client, "Bharat Mills"))
+    other = await module.store.linked("call", sign_up(client, "Bharat Mills"))
     # Same machine ID and same words, but a different factory.
     assert not (await raise_ticket(other, "two"))["duplicate"]
     done = f"/api/tickets/{ticket['id']}/done"
@@ -90,18 +90,18 @@ async def test_companies_never_share_tickets_calls_machines_or_rules(client):
 
 
 async def test_everyone_reads_the_board_but_only_an_admin_finishes_a_ticket(client):
-    company = await module.store.company(sign_up(client))
+    company = await module.store.linked("call", sign_up(client))
     ticket = await raise_ticket(company)
     client.cookies.clear()
     done = f"/api/tickets/{ticket['id']}/done"
-    public = client.get(f"/api/companies/{company.id}/board")
+    public = client.get(f"/api/links/board/{company.id}")
     assert public.json()["open"][0]["raised_by"] == "Ravi"
     assert "9876543210" not in public.text
-    assert client.get("/api/companies/acme-steel/board").status_code == 404
+    assert client.get("/api/links/board/acme-steel").status_code == 404
     assert client.post(done, json={}, headers=ORIGIN).status_code == 401
     for path in ("me", "board", "machines", "sessions", "sessions/one", "permissions"):
         assert client.get(f"/api/{path}").status_code == 401, path
-    assert sign_in(client, "  acme   STEEL ") == 200
+    assert sign_in(client, "Acme Steel") == 200
     assert client.get("/api/board").json()["open"][0]["raised_phone"] == "9876543210"
     assert client.post(done, json={}).status_code == 403  # No origin.
     result = client.post(done, json={"note": "Fixed"}, headers=ORIGIN).json()
@@ -123,8 +123,13 @@ async def test_a_later_caller_never_receives_the_first_callers_phone(store):
 
 def test_sign_up_rules_and_guessing_limit(client, monkeypatch):
     sign_up(client)
-    body = {"company": "ACME steel", "name": "X", "password": PASSWORD}
+    body = {"company": "ACME steel", "name": "X", "email": "x@x.example", "password": PASSWORD}
     assert client.post("/api/sign-up", json=body, headers=ORIGIN).status_code == 409
+    taken = {**body, "company": "Other", "email": email("Acme Steel")}
+    assert client.post("/api/sign-up", json=taken, headers=ORIGIN).status_code == 409
+    assert (
+        client.post("/api/sign-up", json={**taken, "email": "x"}, headers=ORIGIN).status_code == 422
+    )
     short = {**body, "company": "Short", "password": "1234567"}
     assert client.post("/api/sign-up", json=short, headers=ORIGIN).status_code == 422
     monkeypatch.setattr(module.settings, "allow_signup", False)
@@ -134,15 +139,93 @@ def test_sign_up_rules_and_guessing_limit(client, monkeypatch):
     assert sign_in(client) == 429
 
 
-def test_machines_can_be_added_and_removed(client):
+def test_machine_list_import_updates_known_ids_and_is_all_or_nothing(client):
     sign_up(client)
-    press = {"asset_id": "pr-01", "name": "Press 01", "location": "Hall 2"}
-    added = client.post("/api/machines", json=press, headers=ORIGIN).json()
-    assert {**press, "asset_id": "PR-01"} in added
-    same = {**press, "asset_id": "PR 01"}
-    assert client.post("/api/machines", json=same, headers=ORIGIN).status_code == 409
-    assert client.request("DELETE", "/api/machines/PR-01", headers=ORIGIN).status_code == 200
-    assert client.request("DELETE", "/api/machines/PR-01", headers=ORIGIN).status_code == 404
+    press = {"asset_id": "m/c-12-a", "name": "Press 12", "location": "Hall 2"}
+    conveyor = {"asset_id": "CV 04", "name": "Main conveyor", "location": "Hall 1"}
+
+    def save(*machines):
+        return client.post("/api/machines", json={"machines": machines}, headers=ORIGIN)
+
+    result = save(press, conveyor).json()
+    assert (result["added"], result["updated"], len(result["machines"])) == (1, 1, 5)
+    assert {**conveyor, "asset_id": "CV-04", "details": {}} in result["machines"]
+    assert save({**press, "name": "New"}, conveyor, {**conveyor}).status_code == 409
+    assert save({**press, "name": "New"}, {**press, "asset_id": "<b>"}).status_code == 422
+    assert save(*[{**press, "asset_id": f"X-{n}"} for n in range(997)]).status_code == 409
+    assert {**press, "asset_id": "M/C-12-A", "details": {}} in client.get("/api/machines").json()
+    path = "/api/machines/M%2FC-12-A"
+    assert client.request("DELETE", path, headers=ORIGIN).status_code == 200
+    assert client.request("DELETE", path, headers=ORIGIN).status_code == 404
+
+
+def test_ids_from_real_lists_are_recognised_in_speech():
+    assets = [{"asset_id": item} for item in ("CV-04", "CV-04-A", "M/C-12", "PRESS 5", "1042")]
+    for text, expected in {
+        "cv04 band hai": ["CV-04"],
+        "CV 04 A se awaaz": ["CV-04-A"],
+        "M C 12 leaking": ["M/C-12"],
+        "press-5 and 1042": ["PRESS 5", "1042"],
+        "सीवी 04 खराब": ["CV-04"],
+        "cv-041": [],
+        "11042": [],
+    }.items():
+        assert explicit_asset_ids(text, assets) == expected, text
+
+
+async def test_company_without_an_email_signs_in_by_name_until_it_adds_one(client):
+    from fennvox.access import hash_password
+
+    await module.store.add_company("Old Mills", hash_password(PASSWORD))
+
+    def enter(value):
+        body = {"email": value, "password": PASSWORD}
+        return client.post("/api/sign-in", json=body, headers=ORIGIN)
+
+    assert enter("old  MILLS").json()["name"] == "Old Mills"
+    change = {"email": "asha@old.example", "admin_name": "Asha"}
+    assert client.patch("/api/company", json=change, headers=ORIGIN).status_code == 200
+    assert enter("Old Mills").status_code == 400
+    assert enter("asha@old.example").json()["name"] == "Asha"
+
+
+def test_settings_change_links_number_name_and_password(client):
+    company = sign_up(client)
+    other = TestClient(module.app)
+    sign_up(other, "Bharat Mills")
+
+    def change(**values):
+        return client.patch("/api/company", json=values, headers=ORIGIN)
+
+    saved = change(call_link="acme-call", board_link="acme-board", phone="+911800123456").json()
+    assert saved["phone"] == "+911800123456"
+    page = client.get("/api/links/call/acme-call").json()
+    assert page == {**{k: saved[k] for k in ("name", "phone", "call_link", "board_link")}}
+    assert client.get("/api/links/board/acme-board").json()["call_link"] == "acme-call"
+    assert client.get(f"/api/links/call/{company}").status_code == 404
+    assert change(phone="").json()["phone"] is None
+    assert change(name="Acme Works").json()["name"] == "Acme Works"
+    assert change(admin_name="Meera").json()["admin_name"] == "Meera"
+    assert client.get("/api/me").json()["name"] == "Meera"
+    assert change(email="admin@bharat-mills.example").status_code == 409
+    assert change(email="Meera@Acme.example").json()["email"] == "meera@acme.example"
+    assert change(email=email("Acme Works")).status_code == 200
+    assert change(name="bharat  mills").status_code == 409
+    taken = {"board_link": "acme-board"}
+    assert other.patch("/api/company", json=taken, headers=ORIGIN).status_code == 409
+    for bad in ({"call_link": "../x"}, {"call_link": "abc"}, {"call_link": None}, {"id": "x"}, {}):
+        assert change(**bad).status_code == 422, bad
+    # A new password signs out other browsers but not this one.
+    second = TestClient(module.app)
+    assert sign_in(second, "Acme Works") == 200
+    body = {"current": "wrong", "password": "another password"}
+    assert client.post("/api/company/password", json=body, headers=ORIGIN).status_code == 400
+    body["current"] = PASSWORD
+    assert client.post("/api/company/password", json=body, headers=ORIGIN).status_code == 200
+    assert client.get("/api/me").status_code == 200
+    assert second.get("/api/me").status_code == 401
+    assert sign_in(second, "Acme Works") == 400
+    assert sign_in(second, "Acme Works", "another password") == 200
 
 
 def test_a_call_needs_a_company_link_a_name_and_a_phone(client, monkeypatch):
@@ -172,7 +255,7 @@ def test_public_health_reveals_nothing_about_the_setup(client):
 
 
 def test_signed_cookie_cannot_be_changed_or_expire_late(monkeypatch):
-    access, asha = Access("secret"), Admin("acme", "Asha")
+    access, asha = Access("secret"), Admin("acme", "Asha", "key")
     cookie = access.issue(asha)
     assert access.read(cookie) == asha
     body, signature = cookie.split(".")

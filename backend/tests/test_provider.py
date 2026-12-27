@@ -27,7 +27,7 @@ async def test_streamed_tool_fragments_and_usage(provider_name):
         body = json.loads(request.content)
         assert body["stream"] is True
         assert body["tool_choice"] == "required"
-        assert len(body["tools"]) == 5
+        assert len(body["tools"]) == 6
         events = []
         for index, fragment in enumerate(['{"asset_', 'id":"CV-', '04"}']):
             function = {"arguments": fragment}

@@ -83,7 +83,15 @@ def summarize_session(
         reported_asset = incident.get("asset_id") or reported_asset
     asset_id = reported_asset or (verified_assets[-1] if verified_assets else None)
     asset = next((item for item in assets if item["asset_id"] == asset_id), None)
-    if linked_ticket:
+    metadata: dict[str, Any] = next(
+        (event["data"] for event in events if event["kind"] == "session_metadata"), {}
+    )
+    agent_id = metadata.get("agent_asset_id", "warehouse")
+    agent_name = metadata.get("agent_asset_name", "Warehouse maintenance")
+    agent_mode = metadata.get("agent_asset_mode", "maintenance")
+    if agent_mode == "conversation" and user_messages and not failures and not failed_tools:
+        outcome = "conversation"
+    elif linked_ticket:
         outcome = "ticket_created"
     elif blocked:
         outcome = "blocked"
@@ -123,6 +131,9 @@ def summarize_session(
     last = events[-1]["at"] if events else session.get("started")
     return {
         **session,
+        "agent_asset_id": agent_id,
+        "agent_asset_name": agent_name,
+        "agent_asset_mode": agent_mode,
         "title": (issue or first_report or "No incident report")[:120],
         "first_report": first_report,
         "issue": issue,

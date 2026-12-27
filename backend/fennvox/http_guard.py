@@ -13,8 +13,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 logger = logging.getLogger("fennvox.http")
 
-# The largest valid authoring request is about 35k characters, or 105 KB of Devanagari.
-MAX_BODY_BYTES = 256 * 1024
+# A list of 1,000 machines with a description each can reach about 2 MB of Devanagari.
+MAX_BODY_BYTES = 2 * 1024 * 1024
 PRIVATE_HEADERS = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",

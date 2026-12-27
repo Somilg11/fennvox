@@ -36,6 +36,10 @@ CREATE TABLE tickets (
   done_at TEXT, done_by TEXT, done_note TEXT)"""
 
 
+# The public address of each page is its own value, so an admin can change one of them.
+LINKS = {"call": "call_link", "board": "board_link"}
+
+
 def now() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -80,7 +84,7 @@ class Store:
               password TEXT NOT NULL, created TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS machines (
               company_id TEXT NOT NULL, asset_id TEXT NOT NULL, name TEXT NOT NULL,
-              location TEXT NOT NULL, PRIMARY KEY(company_id, asset_id));
+              location TEXT NOT NULL, details TEXT, PRIMARY KEY(company_id, asset_id));
             CREATE TABLE IF NOT EXISTS rules (
               company_id TEXT NOT NULL, name TEXT NOT NULL,
               enabled INTEGER NOT NULL CHECK(enabled IN (0,1)), updated TEXT,
@@ -93,6 +97,9 @@ class Store:
             CREATE TABLE IF NOT EXISTS drafts (
               id TEXT PRIMARY KEY, session_id TEXT, asset_id TEXT, issue TEXT,
               urgency TEXT, fingerprint TEXT, presented INTEGER DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS agent_assets (
+              id TEXT PRIMARY KEY, profile TEXT NOT NULL, created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT);
             CREATE TABLE IF NOT EXISTS policy_audit (
               id INTEGER PRIMARY KEY, at TEXT, changes TEXT);
@@ -122,13 +129,20 @@ class Store:
                 "ALTER TABLE usage_events ADD COLUMN usage_complete INTEGER NOT NULL DEFAULT 0"
             )
         for table, names in {
+            "companies": ("phone", "call_link", "board_link", "email", "admin_name"),
+            "machines": ("details",),
             "sessions": ("company_id", "caller_name", "caller_phone"),
             "policy_audit": ("company_id",),
+            "agent_assets": ("company_id",),
         }.items():
             existing = await columns(db, table)
             for name in names:
                 if name not in existing:
                     await db.execute(f"ALTER TABLE {table} ADD COLUMN {name} TEXT")
+        for link in LINKS.values():
+            await db.execute(f"UPDATE companies SET {link}=id WHERE {link} IS NULL")
+            await db.execute(f"CREATE UNIQUE INDEX IF NOT EXISTS one_{link} ON companies({link})")
+        await db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_email ON companies(email)")
         await db.execute(
             "CREATE INDEX IF NOT EXISTS sessions_company ON sessions(company_id, started)"
         )
@@ -147,6 +161,7 @@ class Store:
                 "CREATE UNIQUE INDEX one_open_ticket ON tickets(company_id, asset_id) "
                 "WHERE status='open'"
             )
+        await db.execute("INSERT OR IGNORE INTO metadata VALUES ('usage_started_at',?)", (now(),))
         await db.commit()
 
     async def query(self, sql: str, args: tuple = ()) -> list[dict[str, Any]]:
@@ -168,7 +183,9 @@ class Store:
         )
         return (await self.query("SELECT value FROM metadata WHERE key=?", (key,)))[0]["value"]
 
-    async def add_company(self, name: str, password: str) -> "Company":
+    async def add_company(
+        self, name: str, password: str, email: str | None = None, admin_name: str | None = None
+    ) -> "Company":
         """Create a company from an already hashed password. Raises ValueError if it exists."""
         from .policy import TOOL_POLICY
 
@@ -180,13 +197,25 @@ class Store:
             first = not await (await db.execute("SELECT 1 FROM companies LIMIT 1")).fetchone()
             try:
                 await db.execute(
-                    "INSERT INTO companies VALUES (?,?,?,?,?)",
-                    (company_id, name, name_key(name), password, now()),
+                    "INSERT INTO companies(id,name,name_key,password,created,call_link,board_link,"
+                    "email,admin_name) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (
+                        company_id,
+                        name,
+                        name_key(name),
+                        password,
+                        now(),
+                        company_id,
+                        company_id,
+                        email,
+                        admin_name,
+                    ),
                 )
-            except sqlite3.IntegrityError:
-                raise ValueError("A company with this name already exists") from None
+            except sqlite3.IntegrityError as exc:
+                what = "email" if "companies.email" in str(exc) else "name"
+                raise ValueError(f"A company with this {what} already exists") from None
             await db.executemany(
-                "INSERT INTO machines VALUES (?,?,?,?)",
+                "INSERT INTO machines(company_id,asset_id,name,location) VALUES (?,?,?,?)",
                 [(company_id, *machine) for machine in EXAMPLE_MACHINES],
             )
             await db.executemany(
@@ -194,7 +223,7 @@ class Store:
                 [(company_id, tool, now()) for tool in TOOL_POLICY],
             )
             if first:
-                for table in ("sessions", "tickets", "policy_audit"):
+                for table in ("sessions", "tickets", "policy_audit", "agent_assets"):
                     await db.execute(
                         f"UPDATE {table} SET company_id=? WHERE company_id IS NULL", (company_id,)
                     )
@@ -206,12 +235,17 @@ class Store:
 
         return Company(self.path, company_id, name)
 
-    async def company(self, company_id: str) -> "Company | None":
-        rows = await self.query("SELECT id,name FROM companies WHERE id=?", (company_id,))
-        return self.bind(**{"company_id": rows[0]["id"], "name": rows[0]["name"]}) if rows else None
+    async def linked(self, page: str, link: str) -> "Company | None":
+        """The company behind a public call or board link."""
+        rows = await self.query(f"SELECT id,name FROM companies WHERE {LINKS[page]}=?", (link,))
+        return self.bind(rows[0]["id"], rows[0]["name"]) if rows else None
 
-    async def account(self, name: str) -> dict[str, Any] | None:
-        rows = await self.query("SELECT * FROM companies WHERE name_key=?", (name_key(name),))
+    async def account(self, email: str) -> dict[str, Any] | None:
+        """Companies made before emails existed sign in with their name until they add one."""
+        rows = await self.query(
+            "SELECT * FROM companies WHERE email=? OR (email IS NULL AND name_key=?)",
+            (email, name_key(email)),
+        )
         return rows[0] if rows else None
 
     async def event(self, session: str, kind: str, data: dict) -> None:
