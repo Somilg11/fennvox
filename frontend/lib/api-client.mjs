@@ -17,14 +17,36 @@ export function apiFailure(status) {
     return "The backend could not read local records. Check its terminal for a database or startup error.";
   return `Local API request failed (${status}).`;
 }
+/** Prefer the server's own explanation, except where local setup advice is more useful. */
+export function failureMessage(status, detail) {
+  if (status === 422)
+    return "Some details are missing or invalid. Check the fields and try again.";
+  const specific =
+    typeof detail === "string" && detail && detail !== "Not Found";
+  if (specific && ![401, 403, 500].includes(status)) return detail;
+  return apiFailure(status);
+}
+async function failure(response) {
+  const body = await response.json().catch(() => null);
+  return new LocalApiError(
+    failureMessage(response.status, body?.detail),
+    response.status,
+  );
+}
 export function createApiClient(base, fetcher = globalThis.fetch) {
   let authorization = null;
-  async function request(path, options = {}) {
+  async function request(path, { method = "GET", body, timeout = 10000 } = {}) {
     try {
       return await fetcher(`${base}/api/${path}`, {
-        ...options,
+        method,
+        ...(body === undefined
+          ? {}
+          : {
+              body: JSON.stringify(body),
+              headers: { "Content-Type": "application/json" },
+            }),
         credentials: "include",
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(timeout),
       });
     } catch (error) {
       if (error?.name === "TimeoutError" || error?.name === "AbortError")
@@ -41,18 +63,18 @@ export function createApiClient(base, fetcher = globalThis.fetch) {
     if (!response.ok)
       throw new LocalApiError(apiFailure(response.status), response.status);
   }
-  return async function get(path) {
-    let response = await request(path);
+  // A 401 is refused before any work happens, so repeating a write after renewal is safe.
+  return async function send(path, options) {
+    let response = await request(path, options);
     if (response.status === 401) {
       if (!authorization)
         authorization = renew().finally(() => {
           authorization = null;
         });
       await authorization;
-      response = await request(path);
+      response = await request(path, options);
     }
-    if (!response.ok)
-      throw new LocalApiError(apiFailure(response.status), response.status);
+    if (!response.ok) throw await failure(response);
     try {
       return await response.json();
     } catch {

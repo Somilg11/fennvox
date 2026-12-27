@@ -1,0 +1,120 @@
+/* Loaded last. Phone and tablet behaviour for the workspace: the sidebar becomes a labelled
+   drawer, content takes the full width, and controls are sized for touch. */
+.nav-menu,.nav-close,.nav-scrim { display:none; }
+
+@media (max-width:960px) {
+  .app-shell,.app-shell[data-nav-open] {
+    --sidebar-width:0px;
+    gap:0;
+    padding:0;
+  }
+  .app-shell .main-shell { border-radius:0; }
+  .app-shell .topbar {
+    flex:0 0 auto;
+    height:auto;
+    min-height:54px;
+    padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) 0 max(6px,env(safe-area-inset-left));
+  }
+  .app-shell .topbar > div { font-size:14px; }
+  .app-shell .topbar > div:first-child { flex:1; }
+  .app-shell .topbar > div:first-child > :is(span,svg) { display:none; }
+  .app-shell .topbar strong { overflow:hidden; text-overflow:ellipsis; font-weight:550; }
+  .nav-menu,.nav-close {
+    display:inline-grid;
+    place-items:center;
+    flex:none;
+    width:44px;
+    height:44px;
+    border-radius:10px;
+    color:#e4e4e4;
+  }
+  .nav-menu:hover,.nav-close:hover { background:#26262a; }
+  .app-shell main.playground-main {
+    padding:16px max(14px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(14px,env(safe-area-inset-left));
+  }
+
+  /* Drawer. visibility removes closed links from the tab order without a script. */
+  .app-shell .sidebar {
+    position:fixed;
+    inset:0 auto 0 0;
+    z-index:60;
+    width:min(300px,84vw);
+    height:100dvh;
+    padding:calc(8px + env(safe-area-inset-top)) 12px env(safe-area-inset-bottom) max(12px,env(safe-area-inset-left));
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    background:#141416;
+    transform:translateX(-100%);
+    visibility:hidden;
+    transition:transform .22s cubic-bezier(.2,.7,.2,1),visibility 0s .22s;
+  }
+  .app-shell[data-nav-open="true"] .sidebar {
+    transform:none;
+    visibility:visible;
+    transition:transform .22s cubic-bezier(.2,.7,.2,1);
+  }
+  .app-shell[data-nav-open="true"] .nav-scrim {
+    display:block;
+    position:fixed;
+    inset:0;
+    z-index:55;
+    background:#060608b8;
+  }
+  .nav-close { position:absolute; top:calc(8px + env(safe-area-inset-top)); right:8px; }
+  .app-shell .brand { min-height:44px; padding:4px 8px; }
+  .app-shell .brand img { width:30px; height:30px; }
+  .app-shell .brand > span { display:inline; }
+  .app-shell .sidebar-workspace,.app-shell .sidebar-search { display:flex; }
+  .app-shell .sidebar-search { flex:none; min-height:44px; }
+  .app-shell .sidebar-search kbd { display:none; }
+  .app-shell .nav-label { display:block; }
+  .app-shell .sidebar nav { display:block; margin-top:0; }
+  .app-shell .nav-item {
+    justify-content:flex-start;
+    width:100%;
+    min-height:44px;
+    padding:10px 12px;
+    gap:12px;
+    font-size:14px;
+    text-align:left;
+  }
+  .app-shell .sidebar-bottom { display:block; margin-top:auto; padding-top:16px; }
+
+  /* The floating session control is the only way to end a call from another view. */
+  .app-shell .topbar .agent-island { display:none; }
+  .app-shell .topbar[data-in-session="true"] .agent-island { display:block; max-width:none; }
+  .app-shell .topbar[data-in-session="true"] .agent-island + .ui-bdg { display:none; }
+  .app-shell .island-trigger { height:40px; max-width:min(210px,52vw); font-size:12px; }
+  .app-shell .island-drawer { max-width:calc(100vw - 24px); }
+
+  /* Micro labels were tuned for a desktop monitor. Desktop keeps the original values. */
+  .app-shell,.stage-dialog,.asset-sheet { --text-8:10px; --text-9:11px; --text-10:11px; }
+
+  /* Touch sizing. The orb and chart points keep their own geometry. */
+  .app-shell .playground-main :is(.ui-button,button.inline-flex,.fv-select-trigger),
+  .asset-sheet .ui-button { min-height:40px; }
+  .app-shell .playground-main :is(.case-followup,.handover-policy,.contract-group-heading,.investigation-state,.investigation-context-grid button,.ops-scope button,.segmented button,.notice button) { min-height:40px; }
+  .app-shell .agent-playground-grid .connection-options > button,
+  .conversation-suggestions button { min-height:44px; }
+  .app-shell .agent-playground-grid .text-input { min-height:48px; padding-right:4px; }
+  .app-shell .agent-playground-grid .text-input button { width:40px; height:40px; }
+  .asset-sheet-close { width:44px; height:44px; }
+  .stage-dialog-close { min-width:44px; min-height:44px; }
+  /* Below 16px iOS zooms the page when a field takes focus. */
+  :is(.app-shell,.asset-sheet,.stage-dialog) :is(input:not([type="range"]),textarea,select),
+  .asset-sheet .agent-profile-form :is(input,textarea,select),
+  .app-shell .agent-playground-grid .text-input input { font-size:16px; }
+  .asset-sheet-footer { padding-bottom:max(14px,env(safe-area-inset-bottom)); }
+}
+@media (max-width:480px) {
+  .app-shell .agent-playground-grid .transcript-card { height:min(460px,72dvh); }
+  .asset-sheet-footer { flex-wrap:wrap; }
+  .asset-sheet-footer .ui-button { flex:1 1 auto; }
+}
+/* Landscape phones: keep the drawer usable when it is taller than the screen. */
+@media (max-height:540px) and (max-width:960px) {
+  .app-shell .sidebar-bottom { margin-top:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .app-shell .sidebar,.app-shell[data-nav-open="true"] .sidebar { transition:none; }
+}

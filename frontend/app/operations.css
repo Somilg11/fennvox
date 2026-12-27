@@ -307,7 +307,7 @@
 }
 .usage-table td small {
   display: block;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   margin-top: 4px;
 }
 .usage-table tr {
@@ -585,7 +585,7 @@
   margin-left: 3px;
 }
 .policy-audit time {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #81818a;
 }
 .policy-audit p strong,
@@ -767,7 +767,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   margin-top: 18px;
   color: #93939d;
   flex-wrap: wrap;
@@ -817,7 +817,7 @@
 .overview-card .heatmap-axis {
   display: flex;
   justify-content: space-between;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   color: #74747e;
   margin-top: 10px;
 }
@@ -843,7 +843,7 @@
   display: flex;
   gap: 5px;
   align-items: center;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #9898a1;
 }
 .time-total i,
@@ -883,11 +883,11 @@
 }
 .time-breakdown small {
   margin-top: 3px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .overview-note {
   margin: 15px 0 0;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 1.7;
   color: #84848e;
 }
@@ -950,7 +950,7 @@
 }
 .overview-legend small {
   margin-left: auto;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
 }
 .response-range {
   padding: 25px 18px 18px;
@@ -974,11 +974,11 @@
 }
 .response-range p {
   margin: 14px 0 5px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 1.5;
 }
 .response-range small {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .workflow-title {
   display: flex;
@@ -1021,13 +1021,13 @@
   display: grid;
   place-items: center;
   color: #85858f;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   transition:
     background 0.25s,
     color 0.25s;
 }
 .workflow-rail small {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .workflow-rail .current span {
   color: #e3a35d;
@@ -1379,7 +1379,7 @@
   position: relative;
   margin-left: 7px;
   max-width: calc(100% - 90px);
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #b1b1bb;
   z-index: 2;
   background: #19191ce8;
@@ -1409,7 +1409,7 @@
 }
 .trace-inspector > time {
   display: block;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #85858f;
   margin-bottom: 12px;
 }
@@ -1443,7 +1443,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 1.7;
   padding: 10px;
   background: #161619;
@@ -1454,7 +1454,7 @@
   overflow: auto;
 }
 .trace-disclaimer {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 1.7;
   margin: 25px 0 0;
 }
@@ -1478,10 +1478,10 @@
   }
   .trace-event > time {
     width: 35px;
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
   }
   .trace-lanes > div {
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
     gap: 4px;
   }
 }
@@ -1826,7 +1826,7 @@
   text-transform: capitalize;
 }
 .engine-summary small {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1853,7 +1853,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #898993;
 }
 .engine-board .segmented button {
@@ -1873,11 +1873,11 @@
   gap: 10px;
   margin-bottom: 19px;
   color: #797983;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   letter-spacing: 0.6px;
 }
 .pipeline-caption > span + span {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   letter-spacing: 0;
   display: flex;
   align-items: center;
@@ -1965,7 +1965,7 @@
   color: #74bca0;
 }
 .pipeline-node-status {
-  font-size: 8px;
+  font-size: var(--text-8, 8px);
   color: #9898a1;
   white-space: nowrap;
 }
@@ -1980,7 +1980,7 @@
 }
 .pipeline-node > small {
   display: block;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   line-height: 1.6;
   margin-top: 4px;
   overflow-wrap: anywhere;
@@ -1990,7 +1990,7 @@
   justify-content: space-between;
   align-items: center;
   color: #787884;
-  font-size: 8px;
+  font-size: var(--text-8, 8px);
   margin-top: 12px;
 }
 .pipeline-node.is-active {
@@ -2033,11 +2033,11 @@
 }
 .persistence-boundary p {
   margin: 4px 0 0;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 1.6;
 }
 .persistence-boundary .ui-bdg {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
 }
 .bargein-boundary {
   display: flex;
@@ -2045,7 +2045,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 9px;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   color: #9d9da7;
   padding: 19px 0 0;
 }
@@ -2100,7 +2100,7 @@
   border-top: 1px solid #34343c;
 }
 .engine-io span {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   letter-spacing: 0.6px;
   color: #bd9a70;
 }
@@ -2143,7 +2143,7 @@
 .engine-readiness-note p {
   margin: 0;
   color: #c5a985;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .inspector-scope {
   display: flex;
@@ -2159,7 +2159,7 @@
   flex-shrink: 0;
 }
 .inspector-scope p {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   margin: 0;
   color: #84848f;
 }
@@ -2189,7 +2189,7 @@
   background: #29262a;
 }
 .engine-state-grid button > span:first-child {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   color: #82828c;
 }
 .engine-state-grid strong {
@@ -2201,7 +2201,7 @@
 }
 .engine-state-grid .ui-bdg {
   --h: 18px;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
 }
 .engine-state-grid svg {
   color: #777782;
@@ -2228,7 +2228,7 @@
   gap: 9px;
   padding: 17px 0 0;
   color: #c3a37b;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .packet-layout {
   display: flex;
@@ -2256,7 +2256,7 @@
   display: block;
   margin-top: 8px;
   color: #92929c;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
 }
 .protocol-rows > div {
   display: grid;
@@ -2275,7 +2275,7 @@
 }
 .protocol-rows small {
   grid-column: 1/-1;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 @media (min-width: 1700px) {
   .pipeline-node > div {
@@ -2287,7 +2287,7 @@
     font-size: 12px;
   }
   .pipeline-node small {
-    font-size: 10px;
+    font-size: var(--text-10, 10px);
   }
 }
 @media (max-width: 1250px) {
@@ -2304,7 +2304,7 @@
     align-items: center;
   }
   .pipeline-node-status {
-    font-size: 8px;
+    font-size: var(--text-8, 8px);
   }
   .persistence-boundary {
     flex-wrap: wrap;
@@ -2355,7 +2355,7 @@
     padding: 10px;
   }
   .pipeline-node strong {
-    font-size: 10px;
+    font-size: var(--text-10, 10px);
   }
   .pipeline-canvas {
     padding: 16px 12px;
@@ -2522,7 +2522,7 @@
   max-width: calc(100% - 20px);
 }
 .hq-node-heading > small {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #85858f;
   min-width: 0;
   overflow: hidden;
@@ -2548,10 +2548,10 @@
   gap: 6px;
 }
 .hq-module .hq-node-heading > strong {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .hq-module .hq-node-heading > small {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
 }
 .hq-lead .hq-node-heading > strong {
   font-size: 11px;
@@ -2572,7 +2572,7 @@
 .hq-work-source {
   display: block;
   color: #8b8b96;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   padding-left: 20px;
   margin-top: 3px;
 }
@@ -2587,7 +2587,7 @@
 }
 .hq-work-note > span {
   color: var(--node-color);
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   display: block;
   margin-bottom: 3px;
   line-height: 1;
@@ -2595,7 +2595,7 @@
 .hq-work-note > p {
   margin: 0;
   color: #c4c4cc;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   line-height: 1.5;
 }
 .hq-work-meter {
@@ -2619,7 +2619,7 @@
   justify-content: space-between;
   gap: 4px;
   color: #8d8d98;
-  font-size: 8px;
+  font-size: var(--text-8, 8px);
   white-space: nowrap;
 }
 .hq-work-footer em {
@@ -2634,10 +2634,10 @@
   color: #64b4de;
 }
 .hq-artifact .hq-node-heading > strong {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .hq-artifact .hq-node-heading > small {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
 }
 .hq-destination {
   border-radius: 9px;
@@ -2646,10 +2646,10 @@
   color: #a0a0ab;
 }
 .hq-destination .hq-node-heading > strong {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .hq-destination .hq-node-heading > small {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
 }
 .hq-graph.has-trace .hq-node:not(.is-traced) {
   opacity: 0.45;
@@ -2668,7 +2668,7 @@
   align-items: center;
   gap: 6px;
   margin: 11px 0 0;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #7c7c87;
   line-height: 1.6;
 }
@@ -2750,7 +2750,7 @@
 }
 .roadmap-toolbar > div > span {
   color: #797984;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   margin-left: 7px;
 }
 .roadmap-toolbar svg {
@@ -2786,7 +2786,7 @@
 .roadmap-timeline > header small {
   display: block;
   color: #777782;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   margin-bottom: 5px;
 }
 .roadmap-timeline > header span {
@@ -2799,7 +2799,7 @@
   padding: 12px 0;
   background: #1a1a1d;
   color: #7b7b87;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
 }
 .roadmap-gates > span {
   padding-left: 16px;
@@ -2920,7 +2920,7 @@
   align-items: center;
   gap: 4px;
   color: #878794;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .roadmap-inspector p {
   font-size: 11px;
@@ -2941,10 +2941,10 @@
     font-size: 11px;
   }
   .hq-work-note > p {
-    font-size: 10px;
+    font-size: var(--text-10, 10px);
   }
   .hq-work-footer {
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
   }
 }
 @media (max-width: 800px) {
@@ -2963,7 +2963,7 @@
   }
   .engine-board .segmented button {
     padding: 5px 8px;
-    font-size: 10px;
+    font-size: var(--text-10, 10px);
   }
   .roadmap-inspector {
     grid-template-columns: 1fr;
@@ -3022,7 +3022,7 @@
   gap: 12px;
 }
 .investigation-toolbar > div > span:not(.ui-bdg) {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #80808c;
 }
 .investigation-flow {
@@ -3050,7 +3050,7 @@
 }
 .investigation-flow > header > div > span {
   color: #80808b;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .investigation-flow-scroll {
   max-height: 390px;
@@ -3080,7 +3080,7 @@
   width: 100%;
   padding: 12px 18px;
   color: #737380;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
 }
 .investigation-axis span {
   text-align: right;
@@ -3148,7 +3148,7 @@
 }
 .investigation-state > b {
   margin-left: auto;
-  font-size: 8px;
+  font-size: var(--text-8, 8px);
   font-weight: 400;
   color: #dadbe3;
   background: #ffffff0b;
@@ -3178,11 +3178,11 @@
   align-items: center;
   margin-bottom: 13px;
   color: #a2a2ad;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .investigation-context-caption > span + span {
   color: #858591;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
 }
 .investigation-context-grid {
   display: grid;
@@ -3210,7 +3210,7 @@
 .investigation-context-grid > button > span {
   width: 83px;
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #a4a4af;
 }
 .investigation-context-grid > button > div {
@@ -3228,7 +3228,7 @@
   transition: width 0.35s;
 }
 .investigation-context-grid > button > strong {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   font-weight: 400;
   width: 55px;
   text-align: right;
@@ -3297,7 +3297,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   margin-top: 4px;
   color: #82828e;
 }
@@ -3324,7 +3324,7 @@
   opacity: 0.7;
 }
 .transition-kind {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   white-space: nowrap;
   color: #83838e;
 }
@@ -3370,7 +3370,7 @@
 }
 .investigation-inspector-title p {
   margin: 0;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #858592;
 }
 .investigation-state-description {
@@ -3389,16 +3389,16 @@
 }
 .investigation-io span {
   color: #82828e;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .investigation-io p {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 1.7;
   margin: 6px 0 0;
   color: #bebec7;
 }
 .investigation-inspector h3 {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   font-weight: 400;
   color: #858591;
   margin: 17px 0 9px;
@@ -3411,7 +3411,7 @@
   color: #b9a2d1;
 }
 .inspected-trigger {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 1.65;
   margin: 8px 0 0;
 }
@@ -3430,7 +3430,7 @@
   margin-top: 2px;
 }
 .investigation-invariant p {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 1.7;
   margin: 0;
   color: #b6b6c0;
@@ -3447,12 +3447,12 @@
 .investigation-runtime-facts span {
   display: block;
   color: #81818f;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   margin-bottom: 6px;
 }
 .investigation-runtime-facts strong {
   display: block;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   font-weight: 400;
   color: #c8c8d2;
 }
@@ -3476,7 +3476,7 @@
 }
 .investigation-result > div:first-child > span {
   color: #83838f;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .investigation-result > div + div {
   padding: 13px 16px;
@@ -3489,7 +3489,7 @@
   align-items: flex-start;
   gap: 8px;
   margin: 0;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 1.7;
   color: #9999a6;
 }
@@ -3531,14 +3531,14 @@
     flex-wrap: wrap;
   }
   .investigation-toolbar > div > span:not(.ui-bdg) {
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
   }
   .investigation-flow > header {
     padding: 10px;
     gap: 7px;
   }
   .investigation-flow > header strong {
-    font-size: 10px;
+    font-size: var(--text-10, 10px);
   }
   .investigation-flow > header > div > svg {
     display: none;
@@ -3560,7 +3560,7 @@
 }
 .investigation-observation-scope {
   margin: 12px 0 0;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   line-height: 1.6;
   color: #797986;
 }
@@ -3667,7 +3667,7 @@
   }
   .flow-motion-label:after {
     content: "Reduced motion";
-    font-size: 10px;
+    font-size: var(--text-10, 10px);
   }
 }
 @media (max-width: 500px) {
@@ -3751,14 +3751,14 @@
 }
 .analytics-dashboard .overview-number > small {
   margin-top: 7px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 15px;
 }
 .analytics-dashboard .tiny-outcomes {
   margin-top: auto;
   padding-top: 13px;
   gap: 5px;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   line-height: 15px;
 }
 .analytics-dashboard .overview-card .tool-heatmap {
@@ -3770,7 +3770,7 @@
 }
 .analytics-dashboard .overview-card .heatmap-axis {
   margin-top: 9px;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   line-height: 14px;
 }
 .analytics-dashboard .time-total {
@@ -3787,7 +3787,7 @@
   gap: 8px;
 }
 .analytics-dashboard .time-total span {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   gap: 5px;
   line-height: 14px;
   white-space: nowrap;
@@ -3809,7 +3809,7 @@
   line-height: 18px;
 }
 .analytics-dashboard .time-breakdown small {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   margin-top: 3px;
   line-height: 14px;
 }
@@ -3817,7 +3817,7 @@
   margin: 0;
   padding-top: 12px;
   margin-top: auto;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 16px;
 }
 .analytics-dashboard .token-summary {
@@ -3833,7 +3833,7 @@
   letter-spacing: -0.5px;
 }
 .analytics-dashboard .token-summary > span {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 15px;
 }
 .analytics-dashboard .token-summary > .ui-bdg {
@@ -3863,11 +3863,11 @@
   flex-shrink: 0;
 }
 .analytics-dashboard .overview-legend > span {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 14px;
 }
 .analytics-dashboard .overview-legend small {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   line-height: 14px;
 }
 .analytics-dashboard .response-range {
@@ -3888,11 +3888,11 @@
 }
 .analytics-dashboard .response-range > p {
   margin: 12px 0 5px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 16px;
 }
 .analytics-dashboard .response-range > small {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 15px;
 }
 .analytics-dashboard .workflow-title {
@@ -3941,12 +3941,12 @@
 }
 .analytics-dashboard .overview-policy-rows > div > span + span {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   gap: 6px;
 }
 .analytics-dashboard .overview-policy-rows + .overview-note {
   padding-top: 8px;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
 }
 @media (max-width: 1250px) {
   .analytics-dashboard .overview-card-head {
@@ -3976,7 +3976,7 @@
     gap: 5px 8px;
   }
   .analytics-dashboard .time-total span {
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
   }
 }
 @media (max-width: 600px) {
@@ -4001,7 +4001,7 @@
     margin-top: 13px;
   }
   .analytics-dashboard .overview-note {
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
     line-height: 15px;
   }
   .analytics-dashboard .token-summary {
@@ -4022,10 +4022,10 @@
     margin-top: 20px;
   }
   .analytics-dashboard .overview-policy-rows > div {
-    font-size: 10px;
+    font-size: var(--text-10, 10px);
   }
   .analytics-dashboard .overview-policy-rows > div > span + span {
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
   }
 }
 /* Audio contract: grouped reference list with a bounded evidence inspector. */
@@ -4106,11 +4106,11 @@
 }
 .contract-list-tools > span {
   color: #7d7d8b;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .contract-list-tools .fv-select-trigger {
   min-height: 28px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   padding: 4px 7px;
 }
 .contract-list {
@@ -4157,7 +4157,7 @@
   color: #898996;
   padding: 0 5px;
   border-radius: 4px;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   line-height: 14px;
 }
 .contract-group-heading > svg:last-child {
@@ -4216,7 +4216,7 @@
 }
 .contract-row-main > small {
   display: block;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   color: #777785;
   margin-top: 3px;
   overflow: hidden;
@@ -4225,7 +4225,7 @@
   line-height: 13px;
 }
 .contract-row-format {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   color: #686876;
   max-width: 120px;
   white-space: nowrap;
@@ -4233,7 +4233,7 @@
   text-overflow: ellipsis;
 }
 .contract-row > code {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   color: #9999a8;
   min-width: 78px;
   max-width: 116px;
@@ -4246,7 +4246,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   line-height: 15px;
   color: #737383;
   padding: 11px 6px 10px;
@@ -4276,7 +4276,7 @@
   top: 0;
   z-index: 2;
   color: #9c9cab;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .contract-inspector-tab > span {
   flex: 1;
@@ -4308,7 +4308,7 @@
   display: grid;
   grid-template-columns: 85px minmax(0, 1fr);
   gap: 8px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 1.5;
 }
 .contract-properties dt {
@@ -4319,10 +4319,10 @@
   overflow-wrap: anywhere;
 }
 .contract-properties code {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .contract-inspector h3 {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #898998;
   font-weight: 400;
   margin: 24px 0 12px;
@@ -4342,7 +4342,7 @@
 }
 .contract-shape-note {
   margin: 7px 0 0;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   color: #69697b;
 }
 .contract-rules {
@@ -4355,7 +4355,7 @@
   gap: 8px;
   align-items: flex-start;
   margin: 11px 0;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 1.75;
   color: #aaaabb;
 }
@@ -4375,7 +4375,7 @@
   align-items: flex-start;
   padding: 11px 0;
   color: #a9a9b8;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 1.5;
 }
 .contract-used > div + div {
@@ -4402,7 +4402,7 @@
 }
 .contract-runtime > span {
   display: block;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   color: #a38e6a;
 }
 .contract-runtime > strong {
@@ -4448,7 +4448,7 @@
 }
 .contract-packet > div:first-child > span {
   margin-left: auto;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
 }
 .contract-byte-map {
   display: flex;
@@ -4494,7 +4494,7 @@
   color: #93b7cd;
 }
 .contract-byte-map code {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   color: #858596;
 }
 .contract-byte-map svg {
@@ -4504,7 +4504,7 @@
   color: #81738f;
 }
 .contract-packet > p {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   color: #6f6f81;
   line-height: 1.6;
   margin: 8px 0 0;

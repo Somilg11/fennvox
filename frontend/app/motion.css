@@ -1,0 +1,22 @@
+/* Shared motion. :where() adds no specificity, so any component rule that already sets its
+   own transition or animation still wins. */
+:root { --ease-out:cubic-bezier(.22,.8,.26,1); }
+@media (prefers-reduced-motion:no-preference) {
+  :where(.app-shell,.asset-sheet,.stage-dialog,.error-panel) :where(button,a,input,textarea,select,summary,[role="option"],[role="tab"],[role="switch"]) {
+    transition:color .18s ease,background-color .18s ease,border-color .18s ease,box-shadow .22s var(--ease-out),opacity .18s ease,scale .18s var(--ease-out);
+  }
+  :where(.app-shell,.asset-sheet,.stage-dialog) :where(button:not(:disabled):active) { scale:.975; }
+
+  /* A view, a new message or a new activity row settles in once, when it is added. */
+  .app-shell .playground-main > :not(.page-heading) { animation:settle .34s var(--ease-out); }
+  .app-shell .transcript-body > * { animation:settle .28s var(--ease-out); }
+
+  /* Browsers without animatable details simply open them at once. */
+  @supports (interpolate-size:allow-keywords) {
+    .app-shell details { interpolate-size:allow-keywords; }
+    .app-shell details::details-content { height:0; overflow:clip; opacity:0; transition:height .28s var(--ease-out),opacity .2s ease,content-visibility .28s allow-discrete; }
+    .app-shell details[open]::details-content { height:auto; opacity:1; }
+  }
+}
+.app-shell summary { user-select:none; -webkit-user-select:none; }
+@keyframes settle { from { opacity:0; translate:0 8px; } }

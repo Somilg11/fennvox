@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, AudioLines, Database, History, LockKeyhole, ShieldCheck, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
-import { MascotPeek } from "./ui/fenn-mascot";
-import { EditorialBackdrop } from "./editorial-art";
+import { EditorialBackdrop, FennecPeek } from "./editorial-art";
 import { LANDING_SAMPLE_ANALYTICS as analytics, LANDING_SAMPLE_USAGE as usage, LANDING_SAMPLE_SESSIONS as sessions, LANDING_SAMPLE_PERMISSIONS as permissions } from "@/lib/landing-sample-data";
 
 const format = (value: number) => value.toLocaleString("en-US");
@@ -29,7 +28,7 @@ function Panel({kind, title, description, href, children, label, icon, peek=fals
   kind:string; title:string; description:string; href:string; label:string; icon:ReactNode; children:ReactNode; peek?:boolean;
 }) {
   return <article className={`metric-story-panel metric-story-${kind}`} data-reveal>
-    {peek && <span className="metric-story-perch"><MascotPeek expression="success" delay={0.6}/></span>}
+    {peek && <span className="metric-story-perch"><FennecPeek delay={0.6}/></span>}
     <div className="metric-story-visual">
       <div className="metric-story-window">
         <header className="metric-window-top">

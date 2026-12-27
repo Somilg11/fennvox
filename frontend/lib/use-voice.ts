@@ -7,8 +7,8 @@ import {
 } from "./ordering.mjs";
 export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 import { selectedLanguage, voiceSocketUrl } from "./voice-language.mjs";
-import { connectionCloseMessage } from "./voice-connection.mjs";
-import { createApiClient } from "./api-client.mjs";
+import { connectionCloseMessage, mediaErrorMessage } from "./voice-connection.mjs";
+import { createApiClient, type ApiOptions } from "./api-client.mjs";
 const getLocal = createApiClient(API);
 export type Transcript = {
   role: string;
@@ -43,8 +43,8 @@ export type Health = {
   stt_model?: string;
   tts_model?: string;
 };
-export async function api<T>(path: string): Promise<T> {
-  return getLocal(path) as Promise<T>;
+export async function api<T>(path: string, options?: ApiOptions): Promise<T> {
+  return getLocal(path, options) as Promise<T>;
 }
 export function useVoice() {
   const [inputMode, setInputMode] = useState<"voice" | "text">("voice");
@@ -160,9 +160,19 @@ export function useVoice() {
       if (mode === "voice") {
         stage = "microphone permission";
         setConnectionStage(stage);
+        if (!navigator.mediaDevices?.getUserMedia)
+          throw new DOMException("Insecure context", "SecurityError");
         const media = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
         if (!active()) { media.getTracks().forEach((track) => track.stop()); return; }
         stream.current = media;
+        // Unplugging a headset or revoking permission ends the track without any other signal.
+        media.getAudioTracks().forEach((track) => {
+          track.onended = () => {
+            if (!active()) return;
+            end();
+            setError("The microphone was disconnected. Reconnect it and start a new session.");
+          };
+        });
         stage = "microphone worklet setup";
         setConnectionStage(stage);
         await audio.audioWorklet.addModule("/pcm-worklet.js");
@@ -318,7 +328,7 @@ export function useVoice() {
       };
     } catch (e) {
       if (!active()) return;
-      setError(`${stage}: ${e instanceof Error ? e.message : "Audio unavailable"}`);
+      setError(mediaErrorMessage(e, stage));
       socket.current?.close();
       socket.current = null;
       cleanup();

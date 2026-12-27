@@ -49,7 +49,7 @@
   padding: 8px 9px 15px;
 }
 .sidebar-workspace .ui-bdg {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   --h: 18px;
   --pad: 6px;
 }
@@ -144,11 +144,11 @@
   padding: 8px 9px 16px;
   color: #92929b;
   gap: 7px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 1.5;
 }
 .app-shell .privacy small {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   color: #72727c;
   margin-top: 2px;
 }
@@ -160,7 +160,7 @@
   font-size: 12px;
 }
 .app-shell .profile small {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   margin-top: 4px;
   color: #74747f;
 }
@@ -207,7 +207,7 @@
   display: none;
 }
 .app-shell .topbar .ui-bdg {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   --h: 20px;
   --pad: 7px;
 }
@@ -297,7 +297,7 @@
   text-transform: capitalize;
 }
 .workspace-facts code {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #7e7e89;
 }
 .app-shell .notice {
@@ -346,7 +346,7 @@
   height: 15px;
 }
 .app-shell .panel-heading .ui-bdg {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   --h: 19px;
   --pad: 7px;
 }
@@ -376,7 +376,7 @@
 .app-shell .wave-axis {
   margin: 0;
   padding-bottom: 12px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #77737a;
   letter-spacing: 0.2px;
 }
@@ -416,7 +416,7 @@
 .app-shell .capture-notes {
   gap: 17px;
   margin-top: 10px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #83838d;
 }
 .app-shell .pipeline-strip {
@@ -424,12 +424,12 @@
   padding: 9px 15px;
   border-color: #29292e;
   gap: 10px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   background: #17171a;
   color: #9a9aa3;
 }
 .app-shell .pipeline-strip > span:last-child {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   --h: 17px;
 }
 .app-shell .transcript-body {
@@ -438,7 +438,7 @@
 }
 .app-shell .transcript-meta {
   gap: 5px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #83838f;
 }
 .app-shell .transcript-entry {
@@ -457,7 +457,7 @@
   margin-bottom: 5px;
 }
 .app-shell .speaker-name time {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #73737f;
 }
 .app-shell .speaker-icon {
@@ -518,7 +518,7 @@
 }
 .app-shell .card-footnote {
   padding: 10px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #82828d;
   border-color: #2b2b30;
 }
@@ -548,14 +548,14 @@
   color: #b9b9c3;
 }
 .app-shell .session-id {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   margin-top: 7px;
   padding-top: 8px;
   border-color: #323238;
   color: #757581;
 }
 .app-shell .tiny-count {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #81818d;
 }
 .app-shell .tool-list {
@@ -581,14 +581,14 @@
   color: #ceced7;
 }
 .app-shell .activity-call small {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   margin-top: 4px;
   color: #82828e;
 }
 .app-shell .activity-call-details pre {
   background: #141417;
   border-color: #313138;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   padding: 10px;
 }
 .app-shell .approval-review {
@@ -607,7 +607,7 @@
   gap: 10px;
 }
 .app-shell .approval-eyebrow {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   letter-spacing: 0.8px;
 }
 .app-shell .approval-intro h3 {
@@ -635,7 +635,7 @@
   margin: 17px 0 14px;
 }
 .app-shell .approval-issue > span {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   letter-spacing: 0.7px;
   color: #8b8b96;
 }
@@ -705,7 +705,7 @@
   color: #bdbdc7;
 }
 .app-shell .assets-heading .ui-bdg {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   --h: 18px;
 }
 .app-shell .asset-grid {
@@ -737,7 +737,7 @@
   height: 20px;
 }
 .app-shell .asset-card code {
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   color: #c2a177;
 }
 .app-shell .asset-card h4 {
@@ -746,7 +746,7 @@
   margin: 4px 0;
 }
 .app-shell .asset-card p {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #848491;
 }
 .app-shell .asset-card > svg {
@@ -781,7 +781,7 @@
   color: #ccccd5;
 }
 .app-shell .session-row small {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #858594;
 }
 .app-shell .saved-entry {
@@ -822,7 +822,7 @@
 }
 .app-shell .playground-main > footer {
   padding: 16px 0 12px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #6f6f7d;
 }
 .app-shell .playground-main > footer > span {
@@ -899,7 +899,7 @@
   font-variant-numeric: tabular-nums;
 }
 .app-shell .stat-card small {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #797987;
 }
 .analytics-main-grid {
@@ -952,11 +952,11 @@
 }
 .dashboard-panel-title .ui-bdg {
   --h: 19px;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .panel-meta {
   color: #81818e;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .chart-summary {
   display: flex;
@@ -1030,7 +1030,7 @@
   align-items: center;
   gap: 6px;
   color: #8e8e9c;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
 }
 .chart-series i {
   height: 6px;
@@ -1072,7 +1072,7 @@
   font-size: 11px;
 }
 .dashboard-card-note {
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   line-height: 1.8;
   color: #777785;
   margin: 14px 17px 17px;
@@ -1088,7 +1088,7 @@
 }
 .heatmap-row > span {
   color: #8d8d9b;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   width: 85px;
   flex-shrink: 0;
 }
@@ -1111,7 +1111,7 @@
   justify-content: space-between;
   gap: 8px;
   color: #737381;
-  font-size: 9px;
+  font-size: var(--text-9, 9px);
   margin-top: 20px;
 }
 .token-summary {
@@ -1219,7 +1219,7 @@
 }
 .analytics-footnote {
   margin: 13px 0 0;
-  font-size: 10px;
+  font-size: var(--text-10, 10px);
   color: #6e6e7f;
   line-height: 1.7;
 }
@@ -1359,7 +1359,7 @@
     max-width: 135px;
   }
   .app-shell .capture-notes {
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
     gap: 11px;
   }
 }
@@ -1434,7 +1434,7 @@
     font-size: 26px;
   }
   .app-shell .stat-card small {
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
   }
   .app-shell .playground-main > footer > span:last-child {
     display: none;
@@ -1473,11 +1473,11 @@
     padding: 9px;
   }
   .workspace-facts > div {
-    font-size: 10px;
+    font-size: var(--text-10, 10px);
     padding: 0 7px;
   }
   .workspace-facts strong {
-    font-size: 10px;
+    font-size: var(--text-10, 10px);
   }
   .app-shell .operations-column {
     display: flex;
@@ -1501,20 +1501,20 @@
   }
   .app-shell .capture-notes {
     gap: 9px;
-    font-size: 8px;
+    font-size: var(--text-8, 8px);
   }
   .app-shell .capture-notes svg {
     width: 11px;
   }
   .app-shell .pipeline-strip {
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
     gap: 7px;
   }
   .app-shell .wave-axis {
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
   }
   .app-shell .transcript-meta {
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
   }
   .app-shell .assets-heading .ui-bdg {
     display: none;
@@ -1546,37 +1546,37 @@
     min-height: 185px;
   }
   .chart-summary > span {
-    font-size: 10px;
+    font-size: var(--text-10, 10px);
   }
   .response-metrics {
     gap: 12px;
     padding: 0 13px;
   }
   .response-metrics span {
-    font-size: 10px;
+    font-size: var(--text-10, 10px);
   }
   .response-metrics strong {
     font-size: 13px;
   }
   .chart-no-data > span {
-    font-size: 10px;
+    font-size: var(--text-10, 10px);
     text-align: center;
   }
   .chart-series > span {
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
   }
   .heatmap-row > div {
     gap: 4px;
   }
   .heatmap-row > span {
     width: 79px;
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
   }
   .analytics-controls select {
-    font-size: 10px;
+    font-size: var(--text-10, 10px);
   }
   .analytics-footnote {
-    font-size: 9px;
+    font-size: var(--text-9, 9px);
   }
 }
 @media (max-height: 720px) and (min-width: 961px) {

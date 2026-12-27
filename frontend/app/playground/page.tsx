@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   ArrowRight,
@@ -14,6 +14,7 @@ import {
   Code2,
   History,
   Headphones,
+  Menu,
   Layers3,
   Mic,
   MessageSquare,
@@ -40,6 +41,7 @@ import {
 } from "@/components/engine-architecture";
 import { SessionHistory } from "@/components/session-history";
 import { OperationsOverview } from "@/components/operations-overview";
+import { ViewBoundary } from "@/components/view-boundary";
 import { AgentAssets, type AgentAsset, type AgentCatalog } from "@/components/agent-assets";
 import { UsageDashboard } from "@/components/usage-dashboard";
 import { PermissionsDashboard } from "@/components/permissions-dashboard";
@@ -133,29 +135,66 @@ function Empty({
 }
 export default function Home() {
   const voice = useVoice();
-  const [view, setView] = useState<View>("overview");
+  const [view, showView] = useState<View>("overview");
   const [architectureTab, setArchitectureTab] = useState<EngineTab>("topology");
+  const [navOpen, setNavOpen] = useState(false);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const closeNavRef = useRef<HTMLButtonElement>(null);
+  // Each view has its own address, so reload, Back and shared links return to it.
+  const setView = useCallback((next: View) => {
+    showView(next);
+    setNavOpen(false);
+    const url = `/playground?view=${next}`;
+    if (window.location.pathname + window.location.search !== url)
+      window.history.pushState(null, "", url);
+  }, []);
   useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("view");
-    if (!requested || !Object.hasOwn(viewLabels, requested)) return;
-    const tab = new URLSearchParams(window.location.search).get("tab");
-    const timer = setTimeout(() => {
-      setView(requested as View);
+    const restore = () => {
+      const params = new URLSearchParams(window.location.search);
+      const requested = params.get("view") || "overview";
+      const tab = params.get("tab");
       if (tab && ["topology", "states", "protocol", "roadmap"].includes(tab))
         setArchitectureTab(tab as EngineTab);
-    }, 0);
-    return () => clearTimeout(timer);
+      if (Object.hasOwn(viewLabels, requested)) showView(requested as View);
+      setNavOpen(false);
+    };
+    const timer = setTimeout(restore, 0);
+    window.addEventListener("popstate", restore);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("popstate", restore);
+    };
   }, []);
+  useEffect(() => {
+    if (!navOpen) return;
+    const menu = menuRef.current;
+    closeNavRef.current?.focus();
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setNavOpen(false);
+    };
+    // Rotating or resizing to the desktop layout must not leave the page inert.
+    const desktop = window.matchMedia("(min-width: 961px)");
+    const leave = () => setNavOpen(false);
+    document.addEventListener("keydown", escape);
+    desktop.addEventListener("change", leave);
+    return () => {
+      document.removeEventListener("keydown", escape);
+      desktop.removeEventListener("change", leave);
+      menu?.focus();
+    };
+  }, [navOpen]);
   const [health, setHealth] = useState<Health | null>(null);
   const [backendError, setBackendError] = useState<string | null>(null);
   const [assets, setAssets] = useState<Asset[]>([]);
+  const engineOnline = health !== null;
   const [agentAssets,setAgentAssets] = useState<AgentAsset[]>([]);
   const [catalogRevision,setCatalogRevision] = useState(0);
   useEffect(()=>{
     let active=true;
     api<AgentCatalog>("agent-assets").then(data=>{if(active)setAgentAssets(data.assets)}).catch(()=>{});
     return ()=>{active=false};
-  },[catalogRevision]);
+  // Also reload once the engine becomes reachable, so a late start still lists every agent.
+  },[catalogRevision, engineOnline]);
   const selectedAgent=agentAssets.find(asset=>asset.id===voice.agentAssetId);
   const maintenance=voice.agentAssetId==="warehouse";
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
@@ -204,10 +243,12 @@ export default function Home() {
           setBackendError(null);
         }
       } catch {
-        if (!cancelled)
+        if (!cancelled) {
+          setHealth(null);
           setBackendError(
             "Backend offline. Run ./scripts/dev.sh to connect the local engine.",
           );
+        }
       }
     };
     void load();
@@ -265,7 +306,8 @@ export default function Home() {
   useEffect(() => {
     const timer = setTimeout(() => setConfirming(false), 0);
     return () => clearTimeout(timer);
-  }, [voice.draft, voice.ticket, voice.error]);
+    // Turn metrics end every turn, including one where policy blocked the ticket.
+  }, [voice.draft, voice.ticket, voice.error, voice.turnMetrics, voice.connected]);
   const issueError =
     voice.error ||
     backendError ||
@@ -282,8 +324,12 @@ export default function Home() {
       .includes(assetSearch.toLowerCase()),
   );
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
+    <div className="app-shell" data-nav-open={navOpen}>
+      <div className="nav-scrim" aria-hidden="true" onClick={() => setNavOpen(false)} />
+      <aside id="workspace-nav" className="sidebar" aria-label="Workspace navigation">
+        <button ref={closeNavRef} type="button" className="nav-close" aria-label="Close navigation" onClick={() => setNavOpen(false)}>
+          <X size={20} />
+        </button>
         <Link className="brand" href="/" aria-label="fennvox home">
           <Image src="/brand/fennvox-mark.png" unoptimized width={42} height={42} alt="Fennec fox logo" />
           <span>
@@ -301,8 +347,12 @@ export default function Home() {
             value={assetSearch}
             onChange={(event) => {
               setAssetSearch(event.target.value);
-              setView("playground");
+              // Typing must keep focus here, so it switches view without closing the drawer.
+              showView("playground");
               voice.setAgentAsset("warehouse");
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") setView("playground");
             }}
             placeholder="Find equipment…"
             aria-label="Find equipment by name or asset ID"
@@ -355,9 +405,12 @@ export default function Home() {
           </div>
         </div>
       </aside>
-      <div className="main-shell">
-        <header className="topbar">
+      <div className="main-shell" inert={navOpen}>
+        <header className="topbar" data-in-session={voice.connected}>
           <div>
+            <button ref={menuRef} type="button" className="nav-menu" aria-label="Open navigation" aria-expanded={navOpen} aria-controls="workspace-nav" onClick={() => setNavOpen(true)}>
+              <Menu size={20} />
+            </button>
             <span>Workspace</span>
             <ChevronRight size={13} />
             <strong>{viewLabels[view]}</strong>
@@ -432,6 +485,7 @@ export default function Home() {
               </button>
             </div>
           )}
+          <ViewBoundary key={view} name={viewLabels[view]}>
           {view === "playground" && (
             <>
               <div className="workspace-facts playground-facts">
@@ -892,6 +946,7 @@ export default function Home() {
               onOpenPlayground={() => setView("playground")}
             />
           )}
+          </ViewBoundary>
           <footer>
             <span>
               <Image src="/brand/fennvox-mark.png" unoptimized alt="" width={19} height={19} />

@@ -13,7 +13,7 @@ import {
 import { Select } from "@/components/ui/select";
 import { FennMascot } from "./ui/fenn-mascot";
 import { RemoteState } from "./remote-state";
-import { API } from "@/lib/use-voice";
+import { api } from "@/lib/use-voice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/affect-button";
 import { useRemote, type Permissions } from "./operations-data";
@@ -85,15 +85,12 @@ export function PermissionsDashboard() {
     setSaveError(null);
     setNotice(null);
     try {
-      const response = await fetch(`${API}/api/permissions`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rules }),
-      });
-      if (!response.ok)
-        throw new Error(`Policy update failed (${response.status}).`);
-      replace(await response.json());
+      replace(
+        await api<Permissions>("permissions", {
+          method: "PATCH",
+          body: { rules },
+        }),
+      );
       setNotice("Policy saved. Server checks apply to the next tool action.");
     } catch (error) {
       setSaveError(

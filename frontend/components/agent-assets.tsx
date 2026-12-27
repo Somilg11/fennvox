@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, BookOpen, Bot, Building2, Edit3, Headphones, Plus, ShieldCheck, Sparkles, Wrench, Search, Trash2, X, ArrowLeft } from "lucide-react";
-import { API, api } from "@/lib/use-voice";
+import { api } from "@/lib/use-voice";
 import { Button } from "./ui/affect-button";
 import { Badge } from "./ui/badge";
 import { FennMascot } from "./ui/fenn-mascot";
@@ -27,16 +27,8 @@ const starters=[
 function profileOnly(asset:AgentAsset):AgentProfile {
   return {name:asset.name,category:asset.category,role:asset.role,purpose:asset.purpose,greeting:asset.greeting,knowledge:asset.knowledge,boundaries:asset.boundaries};
 }
-async function mutate<T>(path:string,body:unknown,method="POST"):Promise<T> {
-  await api<AgentCatalog>("agent-assets");
-  const response=await fetch(`${API}/api/${path}`,{
-    method, credentials:"include", headers:{"Content-Type":"application/json"},
-    body:method==="DELETE"?undefined:JSON.stringify(body), signal:AbortSignal.timeout(40000)
-  });
-  const data=await response.json();
-  if(!response.ok) throw new Error(typeof data.detail==="string"?data.detail:"Invalid or incomplete asset profile. Check the fields and try again.");
-  return data as T;
-}
+// Authoring waits for a language model, so writes allow longer than the default read timeout.
+const mutate=<T,>(path:string,body:unknown,method:"POST"|"PATCH"|"DELETE"="POST")=>api<T>(path,{method,body,timeout:40000});
 function ProfileForm({draft,onChange}:{draft:AgentProfile;onChange:(next:AgentProfile)=>void}){
   const set=<K extends keyof AgentProfile>(key:K,value:AgentProfile[K])=>onChange({...draft,[key]:value});
   return <div className="agent-profile-form">

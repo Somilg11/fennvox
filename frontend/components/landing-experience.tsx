@@ -1,71 +1,35 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 import {
   ArrowRight,
-  Menu,
-  X,
-  Radio,
+  ArrowUp,
 } from "lucide-react";
 import { LandingMetrics } from "./landing-metrics";
 import { ProviderStrip } from "./landing-hero";
+import { LandingStory } from "./landing-story";
+import { LandingQuestions } from "./landing-questions";
+import { LandingTrust } from "./landing-trust";
 import { LandingUseCases } from "./landing-use-cases";
-import { EditorialBackdrop } from "./editorial-art";
-import { LandingCapabilities } from "./landing-showcase";
+import { EditorialBackdrop, FennecPeek } from "./editorial-art";
+import { LandingFeatures } from "./landing-features";
+import { LandingNav } from "./landing-nav";
 import { attachLandingMotion } from "@/lib/landing-motion";
 import { LandingOrb } from "./landing-orb";
-import { MascotPeek } from "./ui/fenn-mascot";
-import { useRemote } from "@/components/operations-data";
-import { useVoice, type Health } from "@/lib/use-voice";
 export function LandingExperience() {
-  const router = useRouter();
   const page = useRef<HTMLDivElement>(null);
   useEffect(
     () => (page.current ? attachLandingMotion(page.current) : undefined),
     [],
   );
-  const voice = useVoice();
-  const health = useRemote<Health>("health");
-  const [mobileNav, setMobileNav] = useState(false);
-  function openWorkspace() {
-    voice.end();
-    router.push("/playground");
-  }
   return (
     <div ref={page} className="product-landing landing-composed landing-light">
       <div className="landing-reading-progress" aria-hidden="true" />
       <a className="skip-link" href="#product-content">
         Skip to content
       </a>
-      <header className="fennvox-site-nav">
-        <div className="product-header">
-          <Link href="/" className="product-brand" aria-label="fennvox home">
-            <Image src="/brand/fennvox-mark.png" unoptimized alt="" width={30} height={30} priority/>
-            <span>fennvox<span>.</span></span>
-          </Link>
-          <nav className="landing-quick-nav" aria-label="Landing navigation">
-            <a href="#use-cases">Use cases</a>
-            <Link href="/playground?view=architecture">Engine</Link>
-            <a href="#capabilities-title">Features</a>
-            <a href="#metrics-gallery-title">Metrics</a>
-          </nav>
-          <button className="landing-ink-button outlined nav-playground" type="button" onClick={openWorkspace}>
-            Open playground <ArrowRight size={14}/>
-          </button>
-          <button className="landing-mobile-toggle" type="button" aria-expanded={mobileNav} aria-controls="landing-mobile-nav" aria-label={mobileNav ? "Close navigation" : "Open navigation"} onClick={()=>setMobileNav(v=>!v)}><Menu className="mobile-menu-icon" size={23}/><X className="mobile-close-icon" size={23}/></button>
-        </div>
-        <nav id="landing-mobile-nav" aria-label="Mobile navigation" className="landing-mobile-nav" data-open={mobileNav} inert={!mobileNav || undefined} aria-hidden={!mobileNav} onKeyDown={e=>{if(e.key==="Escape")setMobileNav(false)}}>
-          <div className="landing-mobile-nav-inner"><div className="landing-mobile-nav-menu">
-          <a href="#use-cases" onClick={()=>setMobileNav(false)}>Use cases</a>
-          <Link href="/playground?view=architecture" onClick={()=>setMobileNav(false)}>Engine</Link>
-          <a href="#capabilities-title" onClick={()=>setMobileNav(false)}>Features</a>
-          <a href="#metrics-gallery-title" onClick={()=>setMobileNav(false)}>Metrics</a>
-          <button className="landing-ink-button filled" type="button" onClick={()=>{setMobileNav(false);openWorkspace()}}>Open playground <ArrowRight size={14}/></button>
-          </div></div>
-        </nav>
-      </header>
+      <LandingNav />
       <main id="product-content">
         <section
           id="voice"
@@ -73,10 +37,6 @@ export function LandingExperience() {
           data-voice-mode="preview"
         >
           <div className="product-hero-copy hero-editorial-copy">
-            <div className="product-eyebrow">
-              <Radio size={12} />
-              VOICE-TO-ACTION FOR FRONTLINE TEAMS
-            </div>
             <h1>
               Spoken reports.
               <br />
@@ -88,8 +48,8 @@ export function LandingExperience() {
             </p>
             <div className="product-hero-actions">
               <span className="mascot-anchor sponsor-anchor">
-                <MascotPeek expression="welcome" delay={0.8}/>
-                <button className="landing-ink-button filled" type="button" onClick={openWorkspace}>Open playground <ArrowRight size={14}/></button>
+                <FennecPeek delay={0.8}/>
+                <Link className="landing-ink-button filled" href="/playground">Open playground <ArrowRight size={14}/></Link>
               </span>
               <Link className="landing-ink-button outlined" href="/playground?view=architecture">Explore the engine <ArrowRight size={13}/></Link>
             </div>
@@ -105,7 +65,7 @@ export function LandingExperience() {
             <Image className="hero-dashboard-image"
               src="/illustrations/workspace-preview.webp"
               alt="Illustrative Fennvox voice playground showing a Hinglish equipment report, verified conveyor and ticket lookups, and a maintenance draft awaiting human confirmation."
-              width={2880} height={1680} unoptimized priority
+              width={2880} height={1680} sizes="(max-width: 760px) 92vw, 1100px" priority
             />
           </div>
           <header className="gallery-intro" data-reveal>
@@ -122,22 +82,27 @@ export function LandingExperience() {
             </p>
           </header>
         </section>
+        <LandingStory />
         <LandingUseCases />
-        <section className="product-container landing-voice-story" aria-labelledby="voice-story-title">
-          <div className="voice-story-art"><LandingOrb /></div>
-          <div className="voice-story-copy">
-            <span className="use-case-kicker">A conversation, not a form</span>
-            <h2 id="voice-story-title">Speak naturally.<br/>Stay in control.</h2>
-            <p>Fennvox listens, thinks and responds with the context you choose. Interrupt when you need to, inspect what happened, and approve any proposed maintenance action yourself.</p>
-            <ol className="voice-story-steps">
-              <li><span>01</span> Choose or create an agent context</li>
-              <li><span>02</span> Speak or type in the playground</li>
-              <li><span>03</span> Review the transcript and action evidence</li>
-            </ol>
+        <section className="voice-band" aria-labelledby="voice-story-title">
+          <div className="product-container landing-voice-story">
+            <div className="voice-story-copy">
+              <h2 id="voice-story-title">Talk over it.<br/>It will stop.</h2>
+              <p>Real conversations are messy. Correct yourself halfway through a reply: Fennvox drops the old answer, clears the queued audio and listens again.</p>
+              <ul className="voice-band-facts">
+                <li><strong>Cut in</strong> New speech cancels the reply in progress.</li>
+                <li><strong>Change it</strong> A correction withdraws the draft you were about to confirm.</li>
+                <li><strong>Look back</strong> Every turn, check and outcome stays in Session history.</li>
+              </ul>
+              <Link className="landing-ink-button on-dark" href="/playground?view=playground">Start talking <ArrowRight size={14}/></Link>
+            </div>
+            <div className="voice-story-art"><LandingOrb /></div>
           </div>
         </section>
         <LandingMetrics />
-        <LandingCapabilities speechBackend={health.data?.speech_backend} />
+        <LandingFeatures />
+        <LandingTrust />
+        <LandingQuestions />
         <section className="product-container product-final" data-reveal>
           <div className="final-invitation">
             <span className="product-section-number">
@@ -153,10 +118,10 @@ export function LandingExperience() {
             </p>
             <div className="final-actions">
               <span className="mascot-anchor final-cta-anchor">
-                <MascotPeek expression="success" delay={1.5}/>
-                <button className="landing-ink-button filled" type="button" onClick={openWorkspace}>
+                <FennecPeek delay={1.5}/>
+                <Link className="landing-ink-button filled" href="/playground">
                   Open playground <ArrowRight size={14}/>
-                </button>
+                </Link>
               </span>
               <Link className="landing-ink-button outlined" href="/playground?view=architecture">
                 Explore engine <ArrowRight size={13} />
@@ -164,55 +129,52 @@ export function LandingExperience() {
             </div>
           </div>
           <div className="final-mascot-art" aria-hidden="true">
-            <Image src="/illustrations/verified-cta-ink.webp" width={1500} height={920} alt="" unoptimized/>
+            <Image src="/illustrations/landing/cta.webp" unoptimized width={1500} height={920} alt="" sizes="(max-width: 760px) 92vw, 600px"/>
           </div>
         </section>
         <section className="landing-skyline" aria-labelledby="skyline-title">
           <div className="product-container skyline-copy">
-            <span className="use-case-kicker">Made for real conversations</span>
             <h2 id="skyline-title">For the work that happens away from a keyboard.</h2>
             <p>From a warehouse floor to a reception desk, make it easier to ask, report and review.</p>
           </div>
-          <Image src="/illustrations/frontline-panorama-ink.webp" width={2172} height={700} alt="" unoptimized/>
+          <Image src="/illustrations/landing/night.webp" width={3258} height={1050} alt="" sizes="100vw"/>
         </section>
       </main>
       <footer className="landing-site-footer">
         <div className="product-container footer-inner">
           <div className="footer-columns">
-            <div className="footer-link-group">
-              <h2>Product</h2>
+            <div className="footer-brand-block">
+              <Link href="/" className="product-brand" aria-label="Fennvox home">
+                <Image src="/brand/fennvox-mark.png" alt="" unoptimized width={46} height={46}/>
+                <span>fennvox<span>.</span></span>
+              </Link>
+              <p>Say what is wrong. Check what it found. Decide what happens.</p>
+              <Link className="landing-ink-button on-dark" href="/playground">Open playground <ArrowRight size={15}/></Link>
+            </div>
+            <nav className="footer-link-group" aria-label="This page">
+              <h2>This page</h2>
+              <a href="#how-it-works">How it works</a>
               <a href="#use-cases">Use cases</a>
-              <Link href="/playground?view=architecture">Explore the engine</Link>
+              <a href="#features">Features</a>
+              <a href="#trust">Limits</a>
+              <a href="#questions">Questions</a>
+            </nav>
+            <nav className="footer-link-group" aria-label="Workspace">
+              <h2>Workspace</h2>
               <Link href="/playground?view=playground">Voice playground</Link>
               <Link href="/playground?view=assets">Agent assets</Link>
-            </div>
-            <div className="footer-link-group">
-              <h2>Workspace</h2>
-              <Link href="/playground?view=overview">Overview</Link>
               <Link href="/playground?view=history">Session history</Link>
               <Link href="/playground?view=analytics">Analytics</Link>
-              <Link href="/playground?view=usage">Usage &amp; metrics</Link>
-            </div>
-            <div className="footer-link-group">
-              <h2>Developer</h2>
+              <Link href="/playground?view=permissions">Permissions</Link>
+            </nav>
+            <nav className="footer-link-group" aria-label="Engine">
+              <h2>Engine</h2>
               <Link href="/playground?view=architecture">Architecture</Link>
               <Link href="/playground?view=architecture&amp;tab=protocol">Audio contract</Link>
               <Link href="/playground?view=architecture&amp;tab=roadmap">Delivery gates</Link>
-              <Link href="/playground?view=permissions">Permissions</Link>
-            </div>
-            <div className="footer-link-group">
-              <h2>Support</h2>
+              <Link href="/playground?view=usage">Usage &amp; metrics</Link>
               <a href="https://buymeacoffee.com/gsomil" target="_blank" rel="noopener noreferrer">Sponsor Fennvox</a>
-              <a href="#voice">Back to top <ArrowRight size={12}/></a>
-            </div>
-            <div className="footer-brand-block">
-              <Link href="/" className="product-brand" aria-label="Fennvox home">
-                <Image src="/brand/fennvox-mark.png" alt="" unoptimized width={42} height={42}/>
-                <span>fennvox.</span>
-              </Link>
-              <p>A conversation.<br/> A clear next step.</p>
-              <span>Built for inspectable voice and actions.</span>
-            </div>
+            </nav>
           </div>
           <div className="landing-footer-meta">
             <div className="footer-technology-links">
@@ -224,6 +186,7 @@ export function LandingExperience() {
               <a href="https://www.sqlite.org/" target="_blank" rel="noreferrer">SQLite</a>
             </div>
             <span>© 2026 Fennvox</span>
+            <a className="footer-top" href="#voice">Back to top <ArrowUp size={14}/></a>
           </div>
         </div>
       </footer>

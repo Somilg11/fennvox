@@ -23,6 +23,7 @@ No model weights are committed. `scripts/download_models.py` explicitly download
 | Next.js / React / Tailwind | MIT, [Next.js](https://github.com/vercel/next.js), [React](https://github.com/facebook/react), [Tailwind](https://github.com/tailwindlabs/tailwindcss) | Frontend framework and styles |
 | shadcn/ui component patterns / Radix | MIT, [shadcn](https://github.com/shadcn-ui/ui), [Radix](https://github.com/radix-ui/primitives) | Local Button/Card/Badge primitives and Radix Slot |
 | affectUI free Button and Badge | MIT, [upstream](https://github.com/flohoeller/affectui), [local notice](../frontend/licenses/affectui.txt) | Source copied into `frontend/components/ui/affect-button.tsx` and `affect-badge.tsx`; Button mount scheduling adapted for current lint rules |
+| Big Shoulders | SIL OFL 1.1, [repository](https://github.com/xotypeco/big_shoulders), [local notice](../frontend/licenses/big-shoulders.txt) | Self-hosted Latin subset for landing page headings |
 | Lucide | ISC, [repository](https://github.com/lucide-icons/lucide) | Interface icons |
 | Supplied logo | User-supplied `logo.png` | No additional ownership or redistribution rights are asserted |
 

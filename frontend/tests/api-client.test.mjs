@@ -78,3 +78,34 @@ test("invalid server JSON is rejected instead of entering the records UI", async
   );
   await assert.rejects(get("usage"), /invalid response/);
 });
+test("writes renew once, resend the same body and keep their own timeout", async () => {
+  const calls = [];
+  const queue = [response(401), response(200), response(200, { saved: true })];
+  const send = createApiClient("http://localhost:8000", async (url, options) => {
+    calls.push({ url, ...options });
+    return queue.shift();
+  });
+  const body = { rules: { create_ticket: false } };
+  assert.deepEqual(await send("permissions", { method: "PATCH", body }), {
+    saved: true,
+  });
+  assert.deepEqual(
+    calls.map((call) => [call.method, call.body]),
+    [
+      ["PATCH", JSON.stringify(body)],
+      ["POST", undefined],
+      ["PATCH", JSON.stringify(body)],
+    ],
+  );
+  assert.equal(calls[2].headers["Content-Type"], "application/json");
+});
+test("server explanations are shown, while crashes and validation stay generic", async () => {
+  const fail = (status, detail) =>
+    createApiClient("http://localhost:8000", async () =>
+      response(status, { detail }),
+    )("agent-assets");
+  await assert.rejects(fail(404, "Session not found"), /^LocalApiError: Session not found$/);
+  await assert.rejects(fail(503, "Add GROQ_API_KEY"), /Add GROQ_API_KEY/);
+  await assert.rejects(fail(500, "Internal server error"), /could not read local records/);
+  await assert.rejects(fail(422, [{ loc: ["body"] }]), /missing or invalid/);
+});

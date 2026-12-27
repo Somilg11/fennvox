@@ -96,6 +96,16 @@ FENNVOX_SARVAM_SPEAKER=shubh
 
 Open http://localhost:3000. The backend runs on loopback port 8000. Stop both services using Ctrl-C.
 
+### Public address
+
+Page metadata, the sitemap and social previews use `http://localhost:3000` by default. Before publishing the landing page, set its real address in `frontend/.env.local` and rebuild:
+
+```dotenv
+NEXT_PUBLIC_SITE_URL=https://your-domain.example
+```
+
+The landing page is indexable. `/playground` is marked `noindex` because it is a private local tool.
+
 ### Workspace
 
 1. Choose an agent asset and a conversation language.
@@ -107,6 +117,10 @@ Open http://localhost:3000. The backend runs on loopback port 8000. Stop both se
 ## Security and scope
 
 Fennvox enforces exact Origin admission, a local session cookie, bounded WebSocket frames, typed arguments, tool permissions and per-draft confirmation. An active, presented draft is required before any ticket write. SQLite constraints prevent duplicate open tickets for the same synthetic equipment.
+
+Every page sends a Content Security Policy, framing protection and a microphone-only Permissions Policy. API responses are never cached, request bodies are limited to 256 KiB, and the API schema is not published. The database is readable only by the account that runs the backend. The policy allows inline scripts because pages are prerendered; replace this with nonces before serving untrusted content.
+
+A crash in one workspace view is contained to that view, so navigation and an active voice session continue.
 
 Raw microphone audio is not stored locally by default. In Sarvam mode, completed speech, transcripts and response text are processed by the configured provider. Session transcripts, action evidence and usage records are retained locally.
 
