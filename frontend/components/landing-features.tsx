@@ -25,7 +25,7 @@ export function LandingFeatures() {
         </article>
         <article className="comic-frame frame-check" data-reveal>
           <div className="frame-shape"><div className="frame-paper">
-            <Image className="frame-screen" src="/illustrations/screen-board-light.webp" width={1088} height={420} sizes="560px" alt="Two example tickets on the board: Forklift 12, critical urgency, and Conveyor 04, high urgency." />
+            <Image className="frame-screen" src="/illustrations/app-light-open-tickets.webp" width={1088} height={420} sizes="560px" alt="Two example tickets on the board: Forklift 12, critical urgency, and Conveyor 04, high urgency." />
           </div></div>
           <div className="frame-copy">
             <h3>One problem. One ticket.</h3>
@@ -34,7 +34,7 @@ export function LandingFeatures() {
         </article>
         <article className="comic-frame frame-yes" data-reveal>
           <div className="frame-shape"><div className="frame-paper">
-            <Image className="frame-screen" src="/illustrations/screen-draft-light.webp" width={1088} height={616} sizes="520px" alt="Example ticket for CV-04 on the call page, with a button that says: Yes, send it." />
+            <Image className="frame-screen" src="/illustrations/app-light-confirm.webp" width={1088} height={616} sizes="520px" alt="Example ticket for CV-04 on the call page, with a Hinglish button that means: Yes, send it." />
           </div></div>
           <Image className="frame-peek" src="/illustrations/landing/peek.webp" width={480} height={411} unoptimized alt="" />
           <div className="frame-copy">

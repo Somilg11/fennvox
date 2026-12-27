@@ -1307,7 +1307,7 @@ footer img {
   .stats-grid {
     grid-template-columns: 1fr 1fr;
   }
-  footer > span:last-child {
+  .playground-main > footer > span:last-child {
     display: none;
   }
   .architecture-notes > div {
