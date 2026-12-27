@@ -42,7 +42,12 @@
 .handover-dot.pending,.status-fill-draft_pending{background:#dcae74}
 .status-fill-lookup_only{background:#7da6da}
 .status-fill-reported{background:#ad99da}
-.case-urgency.urgency-high{background:#42282a;color:#eba9a8}
+/* The same pill as the status beside it, in the colours of the ticket board. */
+.case-urgency{display:inline-block;padding:3px 6px;border-radius:4px;line-height:1.4;background:#2a2a30;color:#b9b9c1}
+.case-urgency::first-letter{text-transform:uppercase}
+.case-urgency.urgency-critical{background:#3b1f1e;color:#ff9d91}
+.case-urgency.urgency-high{background:#30251b;color:#edb074}
+.case-urgency.urgency-normal{background:#1d2a3d;color:#8fbdf5}
 .history-policy-notice{background:#2c2217;color:#f0c38a}
 .history-ticket{background:#202d24;border-color:#344a3b}.history-ticket summary{color:#b5d9c0}
 .history-action.is-warning{border-color:#654b2b;color:#e2bd8d}
