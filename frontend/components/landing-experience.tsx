@@ -64,7 +64,7 @@ export function LandingExperience() {
         >
           <div className="editorial-stage editorial-stage-engine"><EditorialBackdrop scene="engine"/>
             <Image className="hero-dashboard-image"
-              src="/illustrations/product-preview.webp"
+              src="/illustrations/product-preview-light.webp"
               alt="The Fennvox ticket board with open and finished tickets, beside a phone showing a call where a worker is asked to check a ticket before it is sent."
               width={2880} height={1680} sizes="(max-width: 760px) 92vw, 1100px" priority
             />

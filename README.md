@@ -6,7 +6,7 @@
   <p>Next.js · FastAPI · WebSockets · SQLite · Sarvam AI</p>
 </div>
 
-![A company's ticket board beside the call page on a phone, with example tickets](frontend/public/illustrations/product-preview.webp)
+![A company's ticket board beside the call page on a phone, with example tickets](frontend/public/illustrations/product-preview-light.webp)
 
 ## Overview
 
