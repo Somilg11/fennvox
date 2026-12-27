@@ -1,0 +1,14 @@
+# Only what the image needs. Secrets, data and local builds never enter it.
+*
+!frontend
+!backend/fennvox
+!scripts/start.sh
+!pyproject.toml
+!requirements.lock
+**/.env*
+**/node_modules
+**/.next
+**/__pycache__
+**/*.sqlite*
+**/.DS_Store
+frontend/tests

@@ -17,8 +17,10 @@ cleanup() {
   [[ -z "$frontend_pid" ]] || kill "$frontend_pid" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
+# The backend answers only this computer, so it must see the frontend as the caller and not the
+# visitor address the frontend passes on.
 # Local browsers share localhost cookies; allow a bounded 16 KiB handshake line.
-WEBSOCKETS_MAX_LINE_LENGTH=16384 PYTHONPATH=backend .venv/bin/uvicorn fennvox.app:app --host 127.0.0.1 --port 8000 \
+WEBSOCKETS_MAX_LINE_LENGTH=16384 PYTHONPATH=backend .venv/bin/uvicorn fennvox.app:app --host 127.0.0.1 --port 8000 --no-proxy-headers \
   --ws-max-size 65536 --ws-max-queue 16 --limit-concurrency 200 &
 backend_pid=$!
 npm --prefix frontend run dev &

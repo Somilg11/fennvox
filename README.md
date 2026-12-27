@@ -117,6 +117,10 @@ A company created before emails existed signs in with its company name in the em
 
 Set `FENNVOX_DEVELOPER_MODE=true` in `.env` and restart to show how the engine works. The admin sidebar gains the voice playground, analytics, usage, an overview and the engine architecture, the homepage gains its metrics section, and the guide adds a test call in the playground. When it is off, these views are hidden and the server answers 404 for their data. A production frontend reads this setting while it is built.
 
+### Deploy
+
+The `Dockerfile` runs the whole app in one container with a disk at `/data`. See [Deployment](docs/deploy.md) for settings, steps and backups.
+
 ### Phones and public addresses
 
 Phone browsers only allow the microphone on `https` addresses. Put an `https` address in front of port 3000 (port 8000 stays private, because the frontend forwards calls and data to it), then set it in both places and restart:
@@ -152,6 +156,7 @@ The checks cover backend tests, Ruff lint and formatting, Mypy, frontend tests, 
 ## Documentation
 
 - [Architecture and audio protocol](docs/summary.md)
+- [Deployment](docs/deploy.md)
 - [Verification and acceptance](docs/verification.md)
 - [Live acceptance procedure](docs/live-check.md)
 - [UI and asset provenance](docs/ui-provenance.md)
