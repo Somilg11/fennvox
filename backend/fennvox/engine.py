@@ -49,7 +49,6 @@ class Session:
         session_id: str | None = None,
         language: str | None = None,
         caller: dict[str, str] | None = None,
-        agent_asset: dict | None = None,
     ) -> None:
         self.id = session_id or str(uuid.uuid4())
         self.settings, self.store, self.models, self.provider = settings, store, models, provider
@@ -61,11 +60,6 @@ class Session:
         )
         self.language = language or settings.language
         self.caller = caller or {}
-        self.agent_asset = agent_asset or {
-            "id": "warehouse",
-            "name": "Warehouse maintenance",
-            "mode": "maintenance",
-        }
         self.vad = EnergyVAD() if settings.provider == "sarvam" else VADState(models.vad)
         self.history: list[dict[str, Any]] = []
         self.task: asyncio.Task | None = None
@@ -123,10 +117,6 @@ class Session:
             "session_metadata",
             {
                 "language": self.language,
-                "agent_asset_id": self.agent_asset["id"],
-                "agent_asset_name": self.agent_asset["name"],
-                "agent_asset_mode": self.agent_asset["mode"],
-                "agent_asset_revision": self.agent_asset.get("updated_at"),
             },
         )
         await self.emit(
@@ -272,20 +262,7 @@ class Session:
                 self.trim_history(turn_history)
                 await self.status("thinking")
                 active = self.tools.active_draft
-                if self.agent_asset["mode"] == "conversation":
-                    start = time.perf_counter()
-                    meter.metrics["llm_calls"] = 1
-                    try:
-                        answer = await self.provider.answer_profile(
-                            self.agent_asset, turn_history, self.language, meter.add_usage
-                        )
-                    finally:
-                        meter.metrics["llm_ms"] = (time.perf_counter() - start) * 1000
-                    if not self.current(rid):
-                        return
-                    await self.speak(rid, answer)
-                    turn_history.append({"role": "assistant", "content": answer})
-                elif active and (draft_id == active or self.confirms(text)):
+                if active and (draft_id == active or self.confirms(text)):
                     self.tools.confirmed = active
                     result = await self.execute_tool(
                         "create_ticket", {"draft_id": active, "confirmation": True}
@@ -682,8 +659,6 @@ class Session:
         await self.emit("tool", name=name, call_id=call_id, status="running", arguments=arguments)
         tool_started = time.perf_counter()
         try:
-            if self.agent_asset["mode"] != "maintenance":
-                raise PolicyBlocked(name)
             result = await self.tools.run(name, arguments)
         except PolicyBlocked as exc:
             result = {

@@ -1,13 +1,13 @@
 """What the voice helper knows about one machine. Groq may draft it; an admin always saves it."""
 
 import json
+import os
 from typing import Annotated, Any
 
+from dotenv import dotenv_values
 from openai import AsyncOpenAI
 from openai.types.shared_params import ResponseFormatJSONObject, ResponseFormatJSONSchema
 from pydantic import BaseModel, ConfigDict, Field
-
-from .agent_assets import groq_key
 
 Nickname = Annotated[str, Field(min_length=2, max_length=60)]
 Line = Annotated[str, Field(min_length=2, max_length=300)]
@@ -88,7 +88,8 @@ Use plain words."""
 
 
 def writer_format(model: str) -> ResponseFormatJSONObject | ResponseFormatJSONSchema:
-    # Same supported subset as the agent builder. Pydantic checks lengths and counts afterwards.
+    # Groq's GPT-OSS models support strict output for a small schema subset. Pydantic checks
+    # lengths and counts afterwards.
     if model not in ("openai/gpt-oss-20b", "openai/gpt-oss-120b"):
         return {"type": "json_object"}
     lines = {"type": "array", "items": {"type": "string"}}
@@ -132,6 +133,10 @@ def writer_format(model: str) -> ResponseFormatJSONObject | ResponseFormatJSONSc
             },
         },
     }
+
+
+def groq_key() -> str:
+    return os.getenv("GROQ_API_KEY", "") or str(dotenv_values(".env").get("GROQ_API_KEY") or "")
 
 
 async def draft_details(

@@ -86,6 +86,7 @@ def summarize_session(
     metadata: dict[str, Any] = next(
         (event["data"] for event in events if event["kind"] == "session_metadata"), {}
     )
+    # Older calls may have used a custom agent. The feature is gone; its history stays.
     agent_id = metadata.get("agent_asset_id", "warehouse")
     agent_name = metadata.get("agent_asset_name", "Warehouse maintenance")
     agent_mode = metadata.get("agent_asset_mode", "maintenance")

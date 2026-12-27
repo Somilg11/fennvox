@@ -6,10 +6,10 @@ Verification date: 2026-12-27.
 
 | Check | Result | Scope |
 | --- | --- | --- |
-| `.venv/bin/pytest -q` | 103 passed | Real SQLite, mocked speech/provider work and in-process WebSocket integration |
+| `.venv/bin/pytest -q` | 100 passed | Real SQLite, mocked speech/provider work and in-process WebSocket integration |
 | `.venv/bin/ruff check backend scripts` | Passed | Python lint |
 | `.venv/bin/ruff format --check backend scripts` | Passed, 37 files | Python formatting |
-| `.venv/bin/mypy backend/fennvox` | Passed, 20 source files | Backend type checking |
+| `.venv/bin/mypy backend/fennvox` | Passed, 19 source files | Backend type checking |
 | `npm --prefix frontend test` | 36 passed | Resampling, framing, call start and end, caller details, translations, machine list files and API errors |
 | `npm --prefix frontend run lint` and `typecheck` | Passed | ESLint and strict TypeScript |
 | `npm --prefix frontend run build` | Passed | Production build |

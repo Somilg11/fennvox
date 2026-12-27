@@ -17,7 +17,7 @@ export type Transcript = {
 };
 export type Caller = { name: string; phone: string };
 /** Only the developer playground uses these; a worker call has neither. */
-export type SessionOptions = { typed?: boolean; agent?: string };
+export type SessionOptions = { typed?: boolean };
 export type ToolEvent = {
   call_id?: string;
   name: string;
@@ -192,7 +192,7 @@ export function useVoice() {
         processor.connect(silent);
         silent.connect(audio.destination);
       }
-      const ws = new WebSocket(voiceSocketUrl(window.location.origin, requestedLanguage, company, options.agent));
+      const ws = new WebSocket(voiceSocketUrl(window.location.origin, requestedLanguage, company));
       socket.current = ws;
       // Sent as a message, not in the address, so it never reaches a server log.
       ws.onopen = () => ws.send(JSON.stringify({ type: "hello", ...caller }));

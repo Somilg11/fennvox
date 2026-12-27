@@ -1,6 +1,6 @@
 # Sarvam integration and project provenance
 
-Fennvox's flagship use case is multilingual, evidence-first incident intake for warehouse and field-service teams. The contribution for the Sarvam Year-End Hackathon is the integration of Saaras STT, Sarvam 105B and Bulbul TTS into the local voice engine, with language-aware conversations, validated maintenance actions, reviewed agent assets, incident history, observability and a responsive product interface.
+Fennvox's flagship use case is multilingual, evidence-first incident intake for warehouse and field-service teams. The contribution for the Sarvam Year-End Hackathon is the integration of Saaras STT, Sarvam 105B and Bulbul TTS into the local voice engine, with language-aware conversations, validated maintenance actions, reviewed machine details, incident history, observability and a responsive product interface.
 
 ## Provenance
 

@@ -23,13 +23,12 @@ from .access import (
     password_key,
     password_matches,
 )
-from .agent_assets import AgentProfile, BuilderRequest, build_agent, groq_key
 from .company import MAX_MACHINES, Company
 from .config import Settings
 from .engine import Session
 from .http_guard import HttpGuard
 from .insights import Insights
-from .machine_details import DraftRequest, MachineDetails, draft_details
+from .machine_details import DraftRequest, MachineDetails, draft_details, groq_key
 from .models import Models
 from .policy import PolicyUpdate
 from .provider import Provider
@@ -446,56 +445,6 @@ async def usage(insights: Developer, days: int = Query(default=30, ge=1, le=90))
     return await insights.usage_report(days)
 
 
-@app.get("/api/agent-assets")
-async def agent_assets(insights: Developer) -> dict:
-    return {"assets": await insights.agent_assets(), "builder_ready": bool(groq_key())}
-
-
-@app.post("/api/agent-assets/generate", dependencies=[Depends(same_origin)])
-async def generate_agent_asset(body: BuilderRequest, _: Developer) -> dict:
-    if not groq_key():
-        raise HTTPException(503, "Add GROQ_API_KEY to the server environment")
-    if authoring_lock.locked():
-        raise HTTPException(429, "An asset is already being generated")
-    try:
-        async with authoring_lock:
-            draft = await build_agent(
-                body.descriptions,
-                settings.asset_builder_model,
-                questions_history=body.questions_history,
-                base_profile=body.base_profile.model_dump() if body.base_profile else None,
-            )
-            return draft.model_dump()
-    except Exception as exc:
-        logger.warning("Agent authoring failed: %s", type(exc).__name__)
-        raise HTTPException(
-            502, f"Groq could not generate a valid draft ({type(exc).__name__})"
-        ) from None
-
-
-@app.post("/api/agent-assets", dependencies=[Depends(same_origin)])
-async def create_agent_asset(body: AgentProfile, insights: Developer) -> dict:
-    try:
-        return await insights.save_agent_asset(body.model_dump())
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from None
-
-
-@app.patch("/api/agent-assets/{asset_id}", dependencies=[Depends(same_origin)])
-async def update_agent_asset(asset_id: str, body: AgentProfile, insights: Developer) -> dict:
-    try:
-        return await insights.save_agent_asset(body.model_dump(), asset_id)
-    except ValueError:
-        raise HTTPException(404, "Editable agent asset not found") from None
-
-
-@app.delete("/api/agent-assets/{asset_id}", dependencies=[Depends(same_origin)])
-async def delete_agent_asset(asset_id: str, insights: Developer) -> dict:
-    if not await insights.delete_agent_asset(asset_id):
-        raise HTTPException(404, "Deletable agent asset not found")
-    return {"deleted": asset_id}
-
-
 @app.websocket("/ws")
 async def websocket(websocket: WebSocket) -> None:
     if (
@@ -549,7 +498,7 @@ async def run_session(websocket: WebSocket) -> None:
     try:
         hello = await asyncio.wait_for(websocket.receive_text(), timeout=10)
         caller = Caller.model_validate_json(hello[:1000])
-        # Only the playground may call without a phone number or pick another agent.
+        # Only the playground may call without a phone number.
         signed_in = await signed_in_company(access.read(websocket.cookies.get(COOKIE, "")))
         developer = bool(settings.developer_mode and signed_in and signed_in.id == company.id)
         if not caller.phone and not developer:
@@ -558,14 +507,6 @@ async def run_session(websocket: WebSocket) -> None:
         await send({"type": "error", "message": "Name and phone are needed", "code": "caller"})
         await websocket.close(code=1008)
         return
-    agent_asset = None
-    if developer:
-        asset_id = websocket.query_params.get("agent_asset", "warehouse")
-        insights = Insights(company.path, company.id, company.name)
-        agent_asset = await insights.agent_asset(asset_id) if len(asset_id) <= 64 else None
-        if agent_asset is None:
-            await websocket.close(code=1008, reason="Agent asset not found")
-            return
     session = Session(
         settings,
         company,
@@ -574,7 +515,6 @@ async def run_session(websocket: WebSocket) -> None:
         send,
         language=language,
         caller={"name": caller.name, "phone": caller.phone},
-        agent_asset=agent_asset,
     )
     queue: asyncio.Queue[bytes | dict[str, Any]] = asyncio.Queue(maxsize=32)
     start = time.monotonic()

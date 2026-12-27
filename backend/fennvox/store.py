@@ -97,9 +97,6 @@ class Store:
             CREATE TABLE IF NOT EXISTS drafts (
               id TEXT PRIMARY KEY, session_id TEXT, asset_id TEXT, issue TEXT,
               urgency TEXT, fingerprint TEXT, presented INTEGER DEFAULT 0);
-            CREATE TABLE IF NOT EXISTS agent_assets (
-              id TEXT PRIMARY KEY, profile TEXT NOT NULL, created_at TEXT NOT NULL,
-              updated_at TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT);
             CREATE TABLE IF NOT EXISTS policy_audit (
               id INTEGER PRIMARY KEY, at TEXT, changes TEXT);
@@ -133,7 +130,6 @@ class Store:
             "machines": ("details",),
             "sessions": ("company_id", "caller_name", "caller_phone"),
             "policy_audit": ("company_id",),
-            "agent_assets": ("company_id",),
         }.items():
             existing = await columns(db, table)
             for name in names:
@@ -223,7 +219,7 @@ class Store:
                 [(company_id, tool, now()) for tool in TOOL_POLICY],
             )
             if first:
-                for table in ("sessions", "tickets", "policy_audit", "agent_assets"):
+                for table in ("sessions", "tickets", "policy_audit"):
                     await db.execute(
                         f"UPDATE {table} SET company_id=? WHERE company_id IS NULL", (company_id,)
                     )

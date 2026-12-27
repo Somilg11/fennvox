@@ -1,7 +1,6 @@
-"""Developer workspace data for one company: agents, operations, analytics and usage."""
+"""Developer workspace data for one company: operations, analytics and usage."""
 
 import json
-import uuid
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 
@@ -10,94 +9,6 @@ from .store import now
 
 
 class Insights(Company):
-    async def agent_assets(self) -> list[dict]:
-        from .agent_assets import BUILTIN
-
-        rows = await self.query(
-            "SELECT * FROM agent_assets WHERE company_id=? ORDER BY updated_at DESC LIMIT 100",
-            (self.id,),
-        )
-        return [
-            dict(BUILTIN),
-            *[
-                {
-                    **json.loads(row["profile"]),
-                    "id": row["id"],
-                    "builtin": False,
-                    "mode": "conversation",
-                    "updated_at": row["updated_at"],
-                }
-                for row in rows
-            ],
-        ]
-
-    async def agent_asset(self, asset_id: str) -> dict | None:
-        from .agent_assets import BUILTIN
-
-        if asset_id == "warehouse":
-            return dict(BUILTIN)
-        rows = await self.query(
-            "SELECT * FROM agent_assets WHERE id=? AND company_id=?", (asset_id, self.id)
-        )
-        if not rows:
-            return None
-        row = rows[0]
-        return {
-            **json.loads(row["profile"]),
-            "id": row["id"],
-            "builtin": False,
-            "mode": "conversation",
-            "updated_at": row["updated_at"],
-        }
-
-    async def save_agent_asset(self, profile: dict, asset_id: str | None = None) -> dict:
-        from .agent_assets import AgentProfile
-
-        validated = AgentProfile.model_validate(profile).model_dump()
-        date = now()
-        async with self.connect() as db:
-            await db.execute("BEGIN IMMEDIATE")
-            if asset_id:
-                cursor = await db.execute(
-                    "UPDATE agent_assets SET profile=?,updated_at=? WHERE id=? AND company_id=?",
-                    (json.dumps(validated, ensure_ascii=False), date, asset_id, self.id),
-                )
-                if not cursor.rowcount:
-                    raise ValueError("Agent asset does not exist or is built in")
-            else:
-                count = await (
-                    await db.execute(
-                        "SELECT count(*) FROM agent_assets WHERE company_id=?", (self.id,)
-                    )
-                ).fetchone()
-                if count and count[0] >= 100:
-                    raise ValueError("Agent asset limit reached")
-                asset_id = str(uuid.uuid4())
-                await db.execute(
-                    "INSERT INTO agent_assets(id,profile,created_at,updated_at,company_id) "
-                    "VALUES (?,?,?,?,?)",
-                    (asset_id, json.dumps(validated, ensure_ascii=False), date, date, self.id),
-                )
-            await db.commit()
-        return {
-            **validated,
-            "id": asset_id,
-            "builtin": False,
-            "mode": "conversation",
-            "updated_at": date,
-        }
-
-    async def delete_agent_asset(self, asset_id: str) -> bool:
-        """Remove a custom context; historical session snapshots stay intact."""
-        if asset_id == "warehouse":
-            return False
-        async with self.connect() as db:
-            cursor = await db.execute(
-                "DELETE FROM agent_assets WHERE id=? AND company_id=?", (asset_id, self.id)
-            )
-            await db.commit()
-            return cursor.rowcount > 0
-
     async def operations_report(self) -> dict:
         records = await self.session_records(100)
         tickets = await self.query(

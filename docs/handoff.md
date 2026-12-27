@@ -22,7 +22,7 @@ Fennvox is a voice helpdesk for factory and warehouse workers: a FastAPI voice e
 
 ## Interface
 
-The homepage explains the product with example data. The admin page has five views: Ticket board, Calls, Machines, Permissions and Settings. Developer mode adds Overview, Agent assets, Voice playground, Analytics, Usage and Engine architecture.
+The homepage explains the product with example data. The admin page has five views: Ticket board, Calls, Machines, Permissions and Settings. Developer mode adds Overview, Voice playground, Analytics, Usage and Engine architecture.
 
 Shared controls use compact borderless surfaces. Focus uses surface contrast and link underlining. Dialogs preserve the native modal focus trap through their entry and exit animations. Decorative animation respects reduced motion and visibility where supported.
 
@@ -36,7 +36,7 @@ Shared controls use compact borderless surfaces. Focus uses surface contrast and
 | Call page and board | `frontend/components/worker-call.tsx`, `ticket-board.tsx`, `frontend/lib/call-text.ts` |
 | Admin | `frontend/components/admin-dashboard.tsx`, `workspace.tsx`, `machine-list.tsx`, `machine-sheet.tsx`, `machine-import.tsx`, `company-settings.tsx`, `session-history.tsx`, `permissions-dashboard.tsx` |
 | Machine notes and list files | `backend/fennvox/machine_details.py`, `frontend/components/machine-sheet.tsx`, `frontend/lib/machine-file.mjs` |
-| Developer views | `backend/fennvox/insights.py`, `agent_assets.py`, `frontend/components/agent-assets.tsx`, `analytics-dashboard.tsx`, `engine-architecture.tsx` |
+| Developer views | `backend/fennvox/insights.py`, `frontend/components/analytics-dashboard.tsx`, `engine-architecture.tsx` |
 | Homepage | `frontend/components/landing-*.tsx` |
 
 Footer stack marks load pinned Devicon SVGs through jsDelivr. They require browser network access. The supplied fennvox logo is local.

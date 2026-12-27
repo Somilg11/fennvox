@@ -167,7 +167,6 @@ export function LandingExperience() {
               <nav className="footer-link-group" aria-label="Developer">
                 <h2>Developer</h2>
                 <Link href="/admin?view=playground">Voice playground</Link>
-                <Link href="/admin?view=assets">Agent assets</Link>
                 <Link href="/admin?view=analytics">Analytics</Link>
                 <Link href="/admin?view=architecture">Engine architecture</Link>
               </nav>

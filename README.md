@@ -113,7 +113,7 @@ A company created before emails existed signs in with its company name in the em
 
 ### Developer mode
 
-Set `FENNVOX_DEVELOPER_MODE=true` in `.env` and restart to show how the engine works. The admin sidebar gains the voice playground, agent assets, analytics, usage, an overview and the engine architecture, and the homepage gains its metrics section. When it is off, these views are hidden and the server answers 404 for their data. Building agents also needs `GROQ_API_KEY`. A production frontend reads this setting while it is built.
+Set `FENNVOX_DEVELOPER_MODE=true` in `.env` and restart to show how the engine works. The admin sidebar gains the voice playground, analytics, usage, an overview and the engine architecture, and the homepage gains its metrics section. When it is off, these views are hidden and the server answers 404 for their data. A production frontend reads this setting while it is built.
 
 ### Phones and public addresses
 

@@ -15,13 +15,12 @@ export function selectedLanguage(health, requested) {
     throw new Error("This speech backend does not support the selected language.");
   return chosen;
 }
-export function voiceSocketUrl(origin, language, company, agent) {
+export function voiceSocketUrl(origin, language, company) {
   if (!VOICE_LANGUAGES.some((item) => item.value === language))
     throw new Error("Unsupported voice language.");
   const url = new URL("/ws", origin);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   url.searchParams.set("language", language);
   url.searchParams.set("company", company);
-  if (agent && agent !== "warehouse") url.searchParams.set("agent_asset", agent);
   return url.toString();
 }

@@ -45,7 +45,6 @@ import {
 import { SessionHistory } from "@/components/session-history";
 import { OperationsOverview } from "@/components/operations-overview";
 import { ViewBoundary } from "@/components/view-boundary";
-import { AgentAssets, type AgentAsset, type AgentCatalog } from "@/components/agent-assets";
 import { UsageDashboard } from "@/components/usage-dashboard";
 import { PermissionsDashboard } from "@/components/permissions-dashboard";
 import { Select } from "@/components/ui/select";
@@ -71,7 +70,6 @@ type View =
   | "machines"
   | "settings"
   | "overview"
-  | "assets"
   | "playground"
   | "history"
   | "analytics"
@@ -83,7 +81,6 @@ const viewLabels: Record<View, string> = {
   machines: "Machines",
   settings: "Settings",
   overview: "Operations overview",
-  assets: "Agent assets",
   playground: "Voice playground",
   history: "Calls",
   analytics: "Analytics",
@@ -96,9 +93,8 @@ const viewDescriptions: Record<View, string> = {
   machines: "Callers can report the machines on this list.",
   settings: "Your links, helpline number, name and password.",
   overview: "From spoken reports to verified incidents and shift handover.",
-  assets: "Create and review reusable conversational contexts with Groq.",
   playground:
-    "Select an agent asset, choose a language and start a conversation.",
+    "Choose a language and start a conversation.",
   history: "What each caller said, and what was checked and raised.",
   analytics: "Conversation activity, inference timing and grounded outcomes.",
   usage: "Provider-reported tokens, audio units and per-turn usage records.",
@@ -113,7 +109,6 @@ const pagePeek: Record<View, {expression: MascotExpression; side: "left" | "righ
   machines: {expression:"working",side:"left",delay:1.4},
   settings: {expression:"ready",side:"right",delay:1.2},
   overview: {expression:"welcome",side:"right",delay:0.8},
-  assets: {expression:"working",side:"left",delay:1.5},
   playground: {expression:"ready",side:"right",delay:1.1},
   history: {expression:"searching",side:"left",delay:2.0},
   analytics: {expression:"working",side:"right",delay:1.7},
@@ -136,7 +131,6 @@ const nav = [
 /** Shown only in developer mode. */
 const developerNav = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "assets", label: "Agent assets", icon: Box },
   { id: "playground", label: "Voice playground", icon: AudioLines },
   { id: "analytics", label: "Analytics", icon: ChartNoAxesCombined },
   { id: "usage", label: "Usage & metrics", icon: Activity },
@@ -164,15 +158,8 @@ function Empty({
 }
 export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSignOut: () => void; onCompany: (company: Company) => void }) {
   const voice = useVoice();
-  const [agentAssetId, setAgentAssetId] = useState("warehouse");
-  const busy = voice.connected || voice.state === "connecting";
-  const chooseAgent = (id: string) => {
-    if (busy || id === agentAssetId) return;
-    setAgentAssetId(id);
-    voice.reset();
-  };
   const startSession = (typed: boolean) =>
-    void voice.start(admin.company.call_link, { name: admin.name, phone: "" }, { typed, agent: agentAssetId });
+    void voice.start(admin.company.call_link, { name: admin.name, phone: "" }, { typed });
   const [view, showView] = useState<View>("tickets");
   const [architectureTab, setArchitectureTab] = useState<EngineTab>("topology");
   const [navOpen, setNavOpen] = useState(false);
@@ -224,18 +211,6 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
   const [health, setHealth] = useState<Health | null>(null);
   const [backendError, setBackendError] = useState<string | null>(null);
   const [assets, setAssets] = useState<Asset[]>([]);
-  const engineOnline = health !== null;
-  const [agentAssets,setAgentAssets] = useState<AgentAsset[]>([]);
-  const [catalogRevision,setCatalogRevision] = useState(0);
-  useEffect(()=>{
-    if(!DEVELOPER_MODE)return;
-    let active=true;
-    api<AgentCatalog>("agent-assets").then(data=>{if(active)setAgentAssets(data.assets)}).catch(()=>{});
-    return ()=>{active=false};
-  // Also reload once the engine becomes reachable, so a late start still lists every agent.
-  },[catalogRevision, engineOnline]);
-  const selectedAgent=agentAssets.find(asset=>asset.id===agentAssetId);
-  const maintenance=agentAssetId==="warehouse";
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
@@ -250,9 +225,7 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0, behavior: "instant" });
   }, [view]);
-  const starterPrompts = maintenance
-    ? ["Conveyor CV-04 is making a grinding noise.", "Are there existing tickets for AC-07?"]
-    : ["What can you help me with?", "What details should I provide?"];
+  const starterPrompts = ["Conveyor CV-04 is making a grinding noise.", "Are there existing tickets for AC-07?"];
   useEffect(() => {
     if (!DEVELOPER_MODE) return;
     const shortcut = (event: KeyboardEvent) => {
@@ -407,7 +380,6 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
               setAssetSearch(event.target.value);
               // Typing must keep focus here, so it switches view without closing the drawer.
               showView("playground");
-              chooseAgent("warehouse");
             }}
             onKeyDown={(event) => {
               if (event.key === "Enter") setView("playground");
@@ -547,14 +519,9 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
                 </div>
                 <div>
                   <Box size={14} />
-                  <span>{maintenance?"Equipment":"Agent context"}</span>
-                  <strong>{maintenance?`${assets.length} records`:selectedAgent?.name || "Selected asset"}</strong>
+                  <span>Equipment</span>
+                  <strong>{assets.length} records</strong>
                 </div>
-              </div>
-              <div className="agent-selection">
-                <div className="agent-selection-copy"><span className="agent-selection-icon"><Box size={18}/></span><div><span className="section-label">Active agent asset</span><p>{selectedAgent?.purpose || "Use your own machine list, or select one of your own agent contexts."}</p></div></div>
-                <Select aria-label="Agent asset" value={agentAssetId} options={agentAssets.length?agentAssets.map(asset=>({value:asset.id,label:asset.name})):[{value:"warehouse",label:"Warehouse maintenance"}]} onValueChange={id=>{chooseAgent(id);setText("");}} disabled={busy}/>
-                <Button variant="ghost" size="sm" onClick={()=>setView("assets")}>Manage assets <ArrowRight size={13}/></Button>
               </div>
               <div className="playground-grid agent-playground-grid">
                 <div className="conversation-column">
@@ -678,7 +645,7 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
                             </div>
                             <div>
                               <div className="speaker-name">
-                                {t.role === "user" ? "You" : selectedAgent?.name || "fennvox"}
+                                {t.role === "user" ? "You" : "fennvox"}
                                 <time>{time(t.at)}</time>
                               </div>
                               <p>{t.text}</p>
@@ -726,7 +693,7 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
                 </div>
                 <aside className="operations-column">
                   <div className="playground-details-heading"><div><h2>Session details</h2><p>Review actions, tool results and engine information.</p></div><Badge tone={voice.connected?"success":"neutral"} dot>{voice.connected?"Live session":"Awaiting session"}</Badge></div>
-                  {maintenance ? <Card className="ticket-card">
+                  <Card className="ticket-card">
                     <div className="panel-heading">
                       <div className="section-label">
                         <Ticket size={15} />
@@ -766,10 +733,7 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
                       <ShieldCheck size={12} /> Nothing is created without
                       confirmation
                     </div>
-                  </Card> : <Card className="ticket-card agent-context-card">
-                    <div className="panel-heading"><div className="section-label"><Box size={14}/>Agent context</div><Badge>Q&A ONLY</Badge></div>
-                    <div className="agent-context-summary"><h3>{selectedAgent?.name || "Selected asset"}</h3><p>{selectedAgent?.role}</p><p>{selectedAgent?.knowledge.length || 0} reviewed knowledge entries</p><small>Context-guided answers. No ticket, booking or external action is available.</small></div>
-                  </Card>}
+                  </Card>
                   <Card className="tools-card">
                     <div className="panel-heading">
                       <div className="section-label">
@@ -788,9 +752,9 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
                       </div>
                     ) : (
                       <Empty
-                        expression={maintenance?"no-results":"locked"}
-                        title={maintenance?"No tool calls yet":"No tools assigned"}
-                        text={maintenance?"Equipment lookups and ticket operations appear here as the agent works.":"This agent is context-guided Q&A only, with no warehouse or external actions."}
+                        expression="no-results"
+                        title="No tool calls yet"
+                        text="Equipment lookups and ticket operations appear here as the agent works."
                       />
                     )}
                   </Card>
@@ -852,7 +816,7 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
                   </Card>
                 </aside>
               </div>
-              {maintenance&&<div className="assets-section">
+              <div className="assets-section">
                 <div className="assets-heading">
                   <div>
                     <Box size={15} />
@@ -913,23 +877,15 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
                         </div>
                       ))}
                 </div>
-              </div>}
+              </div>
             </>
           )}
           {view === "tickets" && <TicketBoard />}
           {view === "machines" && <MachineList />}
           {view === "settings" && <CompanySettings company={admin.company} onCompany={onCompany} />}
-          {view === "assets" && <AgentAssets activeSessionAssetId={busy?agentAssetId:null} onChanged={(deletedId)=>{
-            if(deletedId===agentAssetId){chooseAgent("warehouse");setText("");}
-            setCatalogRevision(v=>v+1);
-          }} onUse={(id)=>{
-            if(busy){setBackendError("End the active conversation before changing the agent.");return;}
-            chooseAgent(id);setCatalogRevision(v=>v+1);setText("");setView("playground");
-          }}/>}
           {view === "overview" && (
             <OperationsOverview
               onStartVoice={(assetId) => {
-                chooseAgent("warehouse");
                 setText(assetId ? `I need help with ${assetId}.` : "");
                 setView("playground");
               }}
