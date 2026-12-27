@@ -12,6 +12,8 @@ if [[ "$mode" == "--local" ]]; then
 fi
 npm --prefix frontend ci
 if [[ ! -f .env ]]; then cp .env.example .env; fi
+# Provider keys: readable by this account only.
+chmod 600 .env
 if [[ "$mode" == "--sarvam" ]]; then
   echo 'Sarvam setup complete. Set SARVAM_API_KEY in .env, then run ./scripts/dev.sh --sarvam.'
   exit 0

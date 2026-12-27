@@ -1,9 +1,11 @@
 import asyncio
 import contextlib
 import json
+import logging
 import secrets
 import time
 from collections import Counter
+from collections.abc import Mapping
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -16,11 +18,13 @@ from starlette.websockets import WebSocketDisconnect
 from .agent_assets import AgentProfile, BuilderRequest, build_agent, groq_key
 from .config import Settings
 from .engine import Session
+from .http_guard import HttpGuard
 from .models import Models
 from .policy import PolicyUpdate
 from .provider import Provider
 from .store import Store
 
+logger = logging.getLogger("fennvox.app")
 settings = Settings()
 store = Store(settings.database)
 models = Models(settings)
@@ -44,7 +48,9 @@ async def lifespan(app: FastAPI):
     await provider.client.close()
 
 
-app = FastAPI(title="fennvox", lifespan=lifespan, docs_url=None, redoc_url=None)
+app = FastAPI(title="fennvox", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+# Added first so it stays inside CORS: browsers can then read failure responses.
+app.add_middleware(HttpGuard)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 app.add_middleware(
     CORSMiddleware,
@@ -60,18 +66,33 @@ def local(request: Request) -> None:
         raise HTTPException(403, "Local laptop access only")
 
 
+def has_access(cookies: Mapping[str, str]) -> bool:
+    # Compare bytes: compare_digest raises TypeError for non-ASCII strings.
+    supplied = cookies.get("fennvox_access", "").encode("utf-8", "surrogateescape")
+    return secrets.compare_digest(supplied, access_token.encode())
+
+
 def authorize(request: Request) -> None:
     local(request)
-    if not secrets.compare_digest(request.cookies.get("fennvox_access", ""), access_token):
+    if not has_access(request.cookies):
         raise HTTPException(401, "Open the local playground first")
 
 
-@app.post("/api/bootstrap", dependencies=[Depends(local)])
-async def bootstrap(request: Request, response: Response) -> dict:
+def same_origin(request: Request) -> None:
     if request.headers.get("origin") != settings.origin:
         raise HTTPException(403, "Invalid origin")
+
+
+@app.post("/api/bootstrap", dependencies=[Depends(local), Depends(same_origin)])
+async def bootstrap(response: Response) -> dict:
     response.set_cookie(
-        "fennvox_access", access_token, httponly=True, samesite="strict", max_age=3600, path="/"
+        "fennvox_access",
+        access_token,
+        httponly=True,
+        samesite="strict",
+        secure=settings.origin.startswith("https://"),
+        max_age=3600,
+        path="/",
     )
     return {"ok": True}
 
@@ -106,10 +127,8 @@ async def permissions() -> dict:
     return await store.permissions()
 
 
-@app.patch("/api/permissions", dependencies=[Depends(authorize)])
-async def update_permissions(change: PolicyUpdate, request: Request) -> dict:
-    if request.headers.get("origin") != settings.origin:
-        raise HTTPException(403, "Invalid origin")
+@app.patch("/api/permissions", dependencies=[Depends(authorize), Depends(same_origin)])
+async def update_permissions(change: PolicyUpdate) -> dict:
     await store.update_permissions(change.rules)
     return await store.permissions()
 
@@ -124,10 +143,8 @@ async def agent_assets() -> dict:
     return {"assets": await store.agent_assets(), "builder_ready": bool(groq_key())}
 
 
-@app.post("/api/agent-assets/generate", dependencies=[Depends(authorize)])
-async def generate_agent_asset(body: BuilderRequest, request: Request) -> dict:
-    if request.headers.get("origin") != settings.origin:
-        raise HTTPException(403, "Invalid origin")
+@app.post("/api/agent-assets/generate", dependencies=[Depends(authorize), Depends(same_origin)])
+async def generate_agent_asset(body: BuilderRequest) -> dict:
     if not groq_key():
         raise HTTPException(503, "Add GROQ_API_KEY to the server environment")
     if authoring_lock.locked():
@@ -142,35 +159,30 @@ async def generate_agent_asset(body: BuilderRequest, request: Request) -> dict:
             )
             return draft.model_dump()
     except Exception as exc:
+        logger.warning("Agent authoring failed: %s", type(exc).__name__)
         raise HTTPException(
             502, f"Groq could not generate a valid draft ({type(exc).__name__})"
         ) from None
 
 
-@app.post("/api/agent-assets", dependencies=[Depends(authorize)])
-async def create_agent_asset(body: AgentProfile, request: Request) -> dict:
-    if request.headers.get("origin") != settings.origin:
-        raise HTTPException(403, "Invalid origin")
+@app.post("/api/agent-assets", dependencies=[Depends(authorize), Depends(same_origin)])
+async def create_agent_asset(body: AgentProfile) -> dict:
     try:
         return await store.save_agent_asset(body.model_dump())
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
 
 
-@app.patch("/api/agent-assets/{asset_id}", dependencies=[Depends(authorize)])
-async def update_agent_asset(asset_id: str, body: AgentProfile, request: Request) -> dict:
-    if request.headers.get("origin") != settings.origin:
-        raise HTTPException(403, "Invalid origin")
+@app.patch("/api/agent-assets/{asset_id}", dependencies=[Depends(authorize), Depends(same_origin)])
+async def update_agent_asset(asset_id: str, body: AgentProfile) -> dict:
     try:
         return await store.save_agent_asset(body.model_dump(), asset_id)
     except ValueError:
         raise HTTPException(404, "Editable agent asset not found") from None
 
 
-@app.delete("/api/agent-assets/{asset_id}", dependencies=[Depends(authorize)])
-async def delete_agent_asset(asset_id: str, request: Request) -> dict:
-    if request.headers.get("origin") != settings.origin:
-        raise HTTPException(403, "Invalid origin")
+@app.delete("/api/agent-assets/{asset_id}", dependencies=[Depends(authorize), Depends(same_origin)])
+async def delete_agent_asset(asset_id: str) -> dict:
     if not await store.delete_agent_asset(asset_id):
         raise HTTPException(404, "Deletable agent asset not found")
     return {"deleted": asset_id}
@@ -259,7 +271,7 @@ async def websocket(websocket: WebSocket) -> None:
         websocket.headers.get("origin") != settings.origin
         or not websocket.client
         or websocket.client.host not in ("127.0.0.1", "::1", "testclient")
-        or not secrets.compare_digest(websocket.cookies.get("fennvox_access", ""), access_token)
+        or not has_access(websocket.cookies)
         or len(active) >= settings.max_sessions
     ):
         await websocket.close(code=1008)
@@ -269,11 +281,22 @@ async def websocket(websocket: WebSocket) -> None:
     active.add(reservation)
     try:
         await websocket.accept()
-    except BaseException:
+        await run_session(websocket)
+    except (WebSocketDisconnect, RuntimeError):
+        pass  # The browser left while the session was being prepared.
+    except Exception:
+        logger.exception("Voice session could not start")
+        with contextlib.suppress(Exception):
+            await websocket.send_json(
+                {"type": "error", "message": "The session could not start. Check the backend log."}
+            )
+            await websocket.close(code=1011)
+    finally:
         active.discard(reservation)
-        raise
+
+
+async def run_session(websocket: WebSocket) -> None:
     if not models.ready or not provider.configured:
-        active.discard(reservation)
         await websocket.send_json(
             {"type": "error", "message": models.error or "Configure provider API key first"}
         )
@@ -289,20 +312,16 @@ async def websocket(websocket: WebSocket) -> None:
     if language not in (
         ("en-IN", "hi-IN", "hinglish") if settings.provider == "sarvam" else ("en-IN",)
     ):
-        active.discard(reservation)
         await websocket.close(code=1008, reason="Unsupported session language")
         return
     asset_id = websocket.query_params.get("agent_asset", "warehouse")
     agent_asset = await store.agent_asset(asset_id) if len(asset_id) <= 64 else None
     if agent_asset is None:
-        active.discard(reservation)
         await websocket.close(code=1008, reason="Agent asset not found")
         return
     session = Session(
         settings, store, models, provider, send, language=language, agent_asset=agent_asset
     )
-    active.discard(reservation)
-    active.add(session.id)
     queue: asyncio.Queue[bytes | dict[str, Any]] = asyncio.Queue(maxsize=32)
     start = time.monotonic()
     frames = 0
@@ -362,6 +381,7 @@ async def websocket(websocket: WebSocket) -> None:
                 raise ValueError("Unknown control type")
 
     tasks: list[asyncio.Task] = []
+    close_code = 1000
     try:
         await session.start()
         tasks = [asyncio.create_task(receive()), asyncio.create_task(consume())]
@@ -370,6 +390,15 @@ async def websocket(websocket: WebSocket) -> None:
         )
         for task in done:
             task.result()
+        if not done:
+            minutes = settings.session_seconds // 60
+            await send(
+                {
+                    "type": "error",
+                    "message": f"This session reached its {minutes}-minute limit. "
+                    "Start a new one to continue; the transcript is in Session history.",
+                }
+            )
     except (WebSocketDisconnect, RuntimeError):
         pass
     except (ValueError, json.JSONDecodeError, asyncio.QueueFull, TimeoutError):
@@ -380,12 +409,18 @@ async def websocket(websocket: WebSocket) -> None:
                     "message": "Connection limit or protocol error. Start a new call.",
                 }
             )
+    except Exception:
+        # Storage or inference faults must not look like a normal hang-up.
+        logger.exception("Voice session %s failed", session.id)
+        close_code = 1011
     finally:
         session.closed = True
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
-        await session.close()
-        active.discard(session.id)
+        try:
+            await session.close()
+        except Exception:
+            logger.exception("Voice session %s could not be finalized", session.id)
         with contextlib.suppress(Exception):
-            await websocket.close(code=1000)
+            await websocket.close(code=close_code)

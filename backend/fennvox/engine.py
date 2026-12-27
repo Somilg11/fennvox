@@ -4,7 +4,9 @@ import asyncio
 import base64
 import contextlib
 import json
+import logging
 import re
+import sqlite3
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -22,6 +24,7 @@ from .sarvam import EnergyVAD
 from .store import Store, now
 from .tools import QUESTIONS, PolicyBlocked, Tools, asset_key, explicit_asset_ids
 
+logger = logging.getLogger("fennvox.engine")
 STATES = {"idle", "listening", "transcribing", "thinking", "speaking", "interrupted", "error"}
 CONFIRM = re.compile(
     r"^(?:confirm ticket|confirm the ticket|yes confirm ticket|yes create the ticket)[.!? ]*$", re.I
@@ -517,18 +520,23 @@ class Session:
             record_task = asyncio.create_task(self.store.record_usage(meter.record()))
             self.meter_tasks.add(record_task)
             record_task.add_done_callback(self.meter_tasks.discard)
-            await asyncio.shield(record_task)
+            # A full or locked database loses this record, never the live conversation.
+            try:
+                await asyncio.shield(record_task)
+                if self.current(rid):
+                    await self.store.event(
+                        self.id,
+                        "turn",
+                        {
+                            **meter.metrics,
+                            "language": self.language,
+                            "tokens": meter.tokens,
+                            "usage_complete": meter.record()["usage_complete"],
+                        },
+                    )
+            except sqlite3.Error:
+                logger.exception("Usage for session %s was not recorded", self.id)
             if self.current(rid):
-                await self.store.event(
-                    self.id,
-                    "turn",
-                    {
-                        **meter.metrics,
-                        "language": self.language,
-                        "tokens": meter.tokens,
-                        "usage_complete": meter.record()["usage_complete"],
-                    },
-                )
                 await self.emit(
                     "turn_metrics",
                     **{key: meter.metrics.get(key, 0) for key in ("stt_ms", "llm_ms", "tts_ms")},
@@ -658,7 +666,7 @@ class Session:
             with contextlib.suppress(asyncio.CancelledError):
                 await self.task
         if self.meter_tasks:
-            await asyncio.gather(*self.meter_tasks)
+            await asyncio.gather(*self.meter_tasks, return_exceptions=True)
         if self.state != "idle":
             await self.store.event(
                 self.id,

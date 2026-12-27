@@ -1,5 +1,6 @@
 """SQLite operations. Synthetic equipment, session-scoped drafts and atomic creation."""
 
+import contextlib
 import json
 import uuid
 from collections.abc import AsyncIterator
@@ -36,6 +37,12 @@ class Store:
         finally:
             await connection.close()
 
+    def restrict_access(self) -> None:
+        """Transcripts are private: other accounts on this machine must not read them."""
+        for suffix in ("", "-wal", "-shm"):
+            with contextlib.suppress(OSError):
+                Path(f"{self.path}{suffix}").chmod(0o600)
+
     async def initialize(self) -> None:
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         async with self.connect() as db:
@@ -50,6 +57,7 @@ class Store:
               id TEXT PRIMARY KEY, started TEXT, ended TEXT, provider TEXT, model TEXT);
             CREATE TABLE IF NOT EXISTS events (
               id INTEGER PRIMARY KEY, session_id TEXT, at TEXT, kind TEXT, data TEXT);
+            CREATE INDEX IF NOT EXISTS events_session ON events(session_id, id);
             CREATE TABLE IF NOT EXISTS drafts (
               id TEXT PRIMARY KEY, session_id TEXT, asset_id TEXT, issue TEXT,
               urgency TEXT, fingerprint TEXT, presented INTEGER DEFAULT 0);
@@ -89,6 +97,7 @@ class Store:
                 "INSERT OR IGNORE INTO metadata VALUES ('usage_started_at',?)", (now(),)
             )
             await db.commit()
+            self.restrict_access()
 
     async def query(self, sql: str, args: tuple = ()) -> list[dict[str, Any]]:
         async with self.connect() as db:
@@ -200,11 +209,15 @@ class Store:
         )
         tickets = await self.query("SELECT * FROM tickets ORDER BY created")
         assets = await self.query("SELECT * FROM assets ORDER BY asset_id")
-        parsed = [{**event, "data": json.loads(event["data"])} for event in events]
+        session_events: dict[str, list[dict]] = {}
+        for event in events:
+            session_events.setdefault(event["session_id"], []).append(
+                {**event, "data": json.loads(event["data"])}
+            )
         return [
             summarize_session(
                 session,
-                [event for event in parsed if event["session_id"] == session["id"]],
+                session_events.get(session["id"], []),
                 [draft for draft in drafts if draft["session_id"] == session["id"]],
                 tickets,
                 assets,
