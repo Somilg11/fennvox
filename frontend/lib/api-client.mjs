@@ -38,8 +38,13 @@ export function createApiClient(fetcher = globalThis.fetch) {
         ...(body === undefined
           ? {}
           : {
-              body: JSON.stringify(body),
-              headers: { "Content-Type": "application/json" },
+              // A file is sent as it is, everything else as JSON.
+              ...(body instanceof Blob
+                ? { body }
+                : {
+                    body: JSON.stringify(body),
+                    headers: { "Content-Type": "application/json" },
+                  }),
             }),
         credentials: "same-origin",
         signal: AbortSignal.timeout(timeout),

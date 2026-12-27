@@ -13,6 +13,9 @@ The pre-event baseline is commit `c12f6e4` (December 24, 2026, 19:43 IST). It co
 | Saaras | `saaras:v4` | Final utterance transcription, including code-mixed speech |
 | Sarvam 105B | `sarvam-105b` | Bounded, typed maintenance-tool decisions |
 | Bulbul | `bulbul:v3` | Speech synthesis of grounded responses |
+| Document AI | Parse, default model | Reads a machine manual (PDF or photo) into notes an admin checks |
+| Token Factory | `gemma4` | Drafts machine details and how-to steps as strict JSON from those notes |
+| Mayura | `mayura:v1` | Shows tickets in 11 languages, with the reported words kept below |
 
 Browser microphone audio uses versioned PCM frames and WebSockets; speech requests and sentence synthesis use Sarvam REST. The local engine performs validation, access policy and persistence.
 
@@ -21,6 +24,7 @@ Browser microphone audio uses versioned PCM frames and WebSockets; speech reques
 - English: a real Sarvam text session completed the synthetic equipment lookup, existing-ticket check and draft, producing zero tickets before confirmation and one after.
 - Hindi: bounded real STT and TTS smoke requests passed with synthetic audio.
 - Hinglish: a real browser microphone turn produced observed STT, LLM and TTS timings. Distinct full microphone-to-ticket acceptance in each language is not yet established.
+- December 27, 2026: real Document AI, Token Factory and Mayura requests passed in a browser run with a synthetic one-page Hindi and English manual and three synthetic tickets. Translation quality was not reviewed by native speakers of every language.
 - Automated tests exercise actual SQLite and transport code with mocked provider contracts. Landing analytics and the dashboard image use clearly labeled illustrative data.
 
 ## References

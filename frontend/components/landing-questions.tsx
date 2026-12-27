@@ -24,7 +24,11 @@ const questions = [
   },
   {
     question: "Does it know my machines?",
-    answer: "Yes, once an admin adds them, one by one or from an Excel or CSV list. Give the model and a few notes, and Groq drafts what the machine does, what usually breaks and how to use it. The admin checks the steps first. After that a worker can ask things like how to set the timer and get an answer, with no ticket.",
+    answer: "Yes, once an admin adds them, one by one or from an Excel or CSV list. Give the model and a few notes, or its manual as a PDF or photo, and Sarvam drafts what the machine does, what usually breaks and how to use it. The admin checks the steps first. After that a worker can ask things like how to set the timer and get an answer, with no ticket.",
+  },
+  {
+    question: "Can everyone read the tickets?",
+    answer: "Yes. Each reader of the ticket board picks English, Hindi or one of nine other Indian languages. The words as they were reported stay below the translation, because a translation can be wrong.",
   },
   {
     question: "What do I need to run it?",

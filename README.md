@@ -30,7 +30,8 @@ Every company has its own two links, machines, tickets, calls and rules. A phone
 | Nothing without a yes | The server refuses a ticket the caller has not confirmed |
 | Voice or text | The call opens on the voice orb; a Text tab shows the conversation and accepts typing |
 | Simple questions | "How do I set the timer?" is answered from the machine's checked notes, with no ticket |
-| Machine details | Add number, model and a few words or a manual page; Groq drafts the rest for an admin to check |
+| Machine details | Add number, model and a few words, or a manual as PDF or photo; Sarvam reads it and drafts the rest for an admin to check |
+| Board in your language | Tickets in English, Hindi or nine more Indian languages, with the reported words kept below |
 | Your machine list | Upload Excel or CSV, or paste rows. Columns are matched, and nothing is saved before a preview |
 | Your links | Admins change the call link, board link and helpline number under **Settings** |
 | Known caller | The board shows who raised a ticket; only admins see the phone number |
@@ -43,7 +44,7 @@ Every company has its own two links, machines, tickets, calls and rules. A phone
 - **Backend:** Python 3.11, FastAPI, asyncio, Pydantic
 - **Transport:** WebSockets, AudioWorklet, Web Audio API, versioned PCM frames
 - **Persistence:** SQLite
-- **Sarvam:** Saaras v4 (speech-to-text), Sarvam 105B (tool decisions), Bulbul v3 (text-to-speech)
+- **Sarvam:** Saaras v4 (speech-to-text), Sarvam 105B (tool decisions), Bulbul v3 (text-to-speech), Document AI (manuals), Mayura (ticket board translation), Token Factory with Gemma 4 (machine details)
 - **Optional:** Gemini, Groq or OpenAI-compatible language providers with local speech mode
 
 ## Architecture
@@ -105,9 +106,13 @@ Press Ctrl-C to stop it. Open http://localhost:3000 and choose **Add your compan
 
 ### Teach the helper a machine
 
-Open a machine under **Machines** and add its model and some notes, or paste a page of its manual. With `GROQ_API_KEY` set, **Write details** drafts what it does, what workers call it, usual problems, questions to ask and simple how-to steps. The notes, name, place and current details are sent to Groq. Nothing is stored until you save.
+Open a machine under **Machines** and add its model and some notes, or choose **Read a manual** for a PDF or photo of up to 20 pages and 10 MB. With `SARVAM_API_KEY` set, Sarvam Document AI puts its text in the notes, and **Write details** drafts what it does, what workers call it, usual problems, questions to ask and simple how-to steps. The file, notes, name, place and current details are sent to Sarvam. Nothing is stored until you save.
 
-Groq can be wrong about a specific model, so callers hear only the steps you tick as checked. When someone reports a fault, the helper first asks up to two of your questions and adds the answers to the ticket. During a call, the notes used for an answer are sent to the configured conversation provider.
+The draft can be wrong about a specific model, so callers hear only the steps you tick as checked. When someone reports a fault, the helper first asks up to two of your questions and adds the answers to the ticket. During a call, the notes used for an answer are sent to the configured conversation provider.
+
+### Read the board in another language
+
+With `SARVAM_API_KEY` set, the ticket board has a language menu. Problems and repair notes are translated by Mayura, and the reported words stay below because a translation can be wrong. The browser remembers the choice. Each text is translated once per language and then kept in the database. Without a key, or when a translation fails, the board shows the original words. Buttons and headings stay in English.
 
 The first company created on an existing database takes over the calls and tickets recorded before companies existed.
 

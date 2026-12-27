@@ -1,9 +1,11 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { Check, ClipboardList, Clock3, Mic, Phone, RotateCcw, Search, Siren, Wrench } from "lucide-react";
+import { Check, ClipboardList, Clock3, Mic, Phone, Languages, RotateCcw, Search, Siren, Wrench } from "lucide-react";
 import { api } from "@/lib/use-voice";
+import { LANGUAGES, useBoardLanguage } from "@/lib/board-language";
 import { Button } from "./ui/affect-button";
 import { Badge, type BadgeTone } from "./ui/badge";
+import { Select } from "./ui/select";
 import { FloorHeader } from "./floor-header";
 import { FennMascot } from "./ui/fenn-mascot";
 import { useRemote } from "./operations-data";
@@ -14,16 +16,18 @@ export type BoardTicket = {
   asset_name: string | null;
   location: string | null;
   issue: string;
+  issue_original?: string;
   urgency: string;
   created: string;
   status: "open" | "done";
   done_at: string | null;
   done_by: string | null;
   done_note: string | null;
+  done_note_original?: string;
   raised_by: string | null;
   raised_phone?: string | null;
 };
-type Board = { name?: string; phone?: string | null; call_link?: string; open: BoardTicket[]; done: BoardTicket[] };
+type Board = { name?: string; phone?: string | null; call_link?: string; can_translate?: boolean; open: BoardTicket[]; done: BoardTicket[] };
 const stamp = (value: string) =>
   new Date(value).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 function age(value: string) {
@@ -37,6 +41,15 @@ function age(value: string) {
 
 const tones: Record<string, BadgeTone> = { critical: "danger", high: "warning", normal: "info", low: "neutral" };
 
+/** A translation can be wrong, so the reported words stay one line below it. */
+function Words({ text, original, className, language }: { text: string; original?: string; className: string; language: string }) {
+  return (
+    <div className={className}>
+      <p lang={original ? language : undefined}>{text}</p>
+      {original && <small><Languages size={12} aria-label="Reported as" /> {original}</small>}
+    </div>
+  );
+}
 function RaisedBy({ ticket }: { ticket: BoardTicket }) {
   if (!ticket.raised_by) return null;
   return (
@@ -66,7 +79,9 @@ function Machine({ ticket, children }: { ticket: BoardTicket; children: ReactNod
  * own board, with phone numbers and buttons. The server decides which of the two it sends. */
 export function TicketBoard({ company }: { company?: string }) {
   const admin = !company;
-  const { data, error, reload, replace } = useRemote<Board>(company ? `links/board/${encodeURIComponent(company)}` : "board", 5000);
+  const [language, setLanguage] = useBoardLanguage();
+  const inLanguage = language && `?language=${language}`;
+  const { data, error, reload, replace } = useRemote<Board>(`${company ? `links/board/${encodeURIComponent(company)}` : "board"}${inLanguage}`, 5000);
   const [query, setQuery] = useState("");
   const [finishing, setFinishing] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -77,7 +92,7 @@ export function TicketBoard({ company }: { company?: string }) {
     setFailure(null);
     try {
       const body = action === "done" ? { note } : undefined;
-      replace(await api<Board>(`tickets/${encodeURIComponent(ticket.id)}/${action}`, { method: "POST", body }));
+      replace(await api<Board>(`tickets/${encodeURIComponent(ticket.id)}/${action}${inLanguage}`, { method: "POST", body }));
       setFinishing(null);
       setNote("");
     } catch (reason) {
@@ -100,7 +115,7 @@ export function TicketBoard({ company }: { company?: string }) {
       </div></>
     );
   const matches = (ticket: BoardTicket) =>
-    `${ticket.asset_id} ${ticket.asset_name ?? ""} ${ticket.location ?? ""} ${ticket.issue} ${ticket.raised_by ?? ""} ${ticket.id}`
+    `${ticket.asset_id} ${ticket.asset_name ?? ""} ${ticket.location ?? ""} ${ticket.issue} ${ticket.issue_original ?? ""} ${ticket.raised_by ?? ""} ${ticket.id}`
       .toLowerCase()
       .includes(query.trim().toLowerCase());
   const open = data.open.filter(matches);
@@ -130,6 +145,9 @@ export function TicketBoard({ company }: { company?: string }) {
         <section className="desk-panel" aria-labelledby="board-open">
           <header className="desk-panel-head">
             <div><h2 id="board-open">To fix <span>{open.length}</span></h2><p>Most urgent first, then the longest wait.</p></div>
+            {data.can_translate && (
+              <Select aria-label="Read tickets in" className="desk-language" value={language} onValueChange={setLanguage} options={[{ value: "", label: "As reported" }, ...LANGUAGES]} />
+            )}
             <label className="desk-search"><Search size={14} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a machine or problem…" aria-label="Search tickets" /></label>
           </header>
           {!open.length && (
@@ -143,7 +161,7 @@ export function TicketBoard({ company }: { company?: string }) {
             {open.map((ticket) => (
               <li key={ticket.id} className="desk-ticket">
                 <Machine ticket={ticket}><Badge tone={tones[ticket.urgency] ?? "neutral"} dot>{ticket.urgency[0].toUpperCase() + ticket.urgency.slice(1)}</Badge></Machine>
-                <p className="desk-issue">{ticket.issue}</p>
+                <Words className="desk-issue" text={ticket.issue} original={ticket.issue_original} language={language} />
                 <RaisedBy ticket={ticket} />
                 {admin && finishing === ticket.id && (
                   <form
@@ -181,8 +199,8 @@ export function TicketBoard({ company }: { company?: string }) {
                 <Machine ticket={ticket}>
                   {admin && <Button size="sm" variant="ghost" aria-label={`Reopen ${ticket.id}`} disabled={saving} icon={<RotateCcw size={14} />} onClick={() => void change(ticket, "reopen")}>Reopen</Button>}
                 </Machine>
-                <p className="desk-issue">{ticket.issue}</p>
-                {ticket.done_note && <p className="desk-note">{ticket.done_note}</p>}
+                <Words className="desk-issue" text={ticket.issue} original={ticket.issue_original} language={language} />
+                {ticket.done_note && <Words className="desk-note" text={ticket.done_note} original={ticket.done_note_original} language={language} />}
                 <RaisedBy ticket={ticket} />
                 <footer><span>Fixed by {ticket.done_by}, {ticket.done_at && stamp(ticket.done_at)}</span></footer>
               </li>

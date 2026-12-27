@@ -12,7 +12,8 @@ class Settings(BaseSettings):
     language: Literal["en-IN", "hi-IN", "hinglish"] = "en-IN"
     sarvam_stt_model: str = "saaras:v4"
     sarvam_tts_model: str = "bulbul:v3"
-    asset_builder_model: str = "openai/gpt-oss-20b"
+    # Drafts machine details, through Sarvam's Token Factory.
+    writer_model: str = "gemma4"
     sarvam_speaker: str = "shubh"
     database: str = "data/fennvox.sqlite3"
     whisper_model: str = "models/whisper-base.en"
@@ -34,9 +35,9 @@ class Settings(BaseSettings):
     def origins(self) -> list[str]:
         return [item.strip().rstrip("/") for item in self.origin.split(",") if item.strip()]
 
-    def api_key(self) -> str:
+    def api_key(self, provider: str | None = None) -> str:
+        """The key of the conversation provider, or of the one named."""
         from dotenv import dotenv_values
 
-        return os.getenv(f"{self.provider.upper()}_API_KEY", "") or str(
-            dotenv_values(".env").get(f"{self.provider.upper()}_API_KEY") or ""
-        )
+        name = f"{(provider or self.provider).upper()}_API_KEY"
+        return os.getenv(name, "") or str(dotenv_values(".env").get(name) or "")

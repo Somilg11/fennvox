@@ -47,3 +47,6 @@ body:has(.floor[data-theme="light"]) { background:#fff; color-scheme:light; }
 .floor[data-theme="light"] .call-lines span { background:#171717; }
 .floor[data-theme="light"] .call-lines [data-role="user"] span { background:#fbeedd; color:var(--amber); }
 .floor[data-theme="light"] .desk-person a { background:var(--fill); color:#171717; }
+.floor[data-theme="light"] .desk-language,body:has(.floor[data-theme="light"]) .fv-select-menu { background:#f4f4f1; color:#171717; }
+.floor[data-theme="light"] .desk-language:is(:hover,[aria-expanded="true"]),body:has(.floor[data-theme="light"]) .fv-select-menu > button.is-active { background:#e9e9e4; color:#171717; }
+body:has(.floor[data-theme="light"]) .fv-select-menu > button { color:#333; }

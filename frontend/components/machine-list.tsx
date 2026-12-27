@@ -68,7 +68,7 @@ export function MachineList() {
       <section className="agent-assets-intro">
         <div className="asset-hero-copy">
           <span className="asset-hero-icon"><Factory size={24} /></span>
-          <div><h2>Teach the helper your machines</h2><p>Add the number, model and a few details. Groq drafts the rest, you check it, and workers get answers on the call.</p></div>
+          <div><h2>Teach the helper your machines</h2><p>Add the number, model and its manual. Sarvam drafts the rest, you check it, and workers get answers on the call.</p></div>
         </div>
         <div className="machine-actions">
           <Button size="sm" variant="secondary" icon={<FileSpreadsheet size={15} />} onClick={() => open({ kind: "import" })}>Import list</Button>

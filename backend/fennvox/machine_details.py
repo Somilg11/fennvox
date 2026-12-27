@@ -1,13 +1,13 @@
-"""What the voice helper knows about one machine. Groq may draft it; an admin always saves it."""
+"""What the voice helper knows about one machine. A model may draft it; an admin always saves it."""
 
 import json
-import os
 from typing import Annotated, Any
 
-from dotenv import dotenv_values
 from openai import AsyncOpenAI
-from openai.types.shared_params import ResponseFormatJSONObject, ResponseFormatJSONSchema
+from openai.types.shared_params import ResponseFormatJSONSchema
 from pydantic import BaseModel, ConfigDict, Field
+
+from .manuals import MAX_TEXT
 
 Nickname = Annotated[str, Field(min_length=2, max_length=60)]
 Line = Annotated[str, Field(min_length=2, max_length=300)]
@@ -55,8 +55,8 @@ class DraftRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     name: str = Field(min_length=2, max_length=60)
     location: str = Field(default="", max_length=60)
-    # Long enough for a pasted page or two of the manual.
-    notes: str = Field(default="", max_length=12000)
+    # Long enough for a manual read from a file.
+    notes: str = Field(default="", max_length=MAX_TEXT)
     details: MachineDetails = Field(default_factory=MachineDetails)
 
 
@@ -87,11 +87,8 @@ Write in the language of the notes, or English without notes, except other_names
 Use plain words."""
 
 
-def writer_format(model: str) -> ResponseFormatJSONObject | ResponseFormatJSONSchema:
-    # Groq's GPT-OSS models support strict output for a small schema subset. Pydantic checks
-    # lengths and counts afterwards.
-    if model not in ("openai/gpt-oss-20b", "openai/gpt-oss-120b"):
-        return {"type": "json_object"}
+def writer_format() -> ResponseFormatJSONSchema:
+    # Pydantic checks lengths and counts afterwards.
     lines = {"type": "array", "items": {"type": "string"}}
     details = {
         "about": {"type": "string"},
@@ -135,19 +132,16 @@ def writer_format(model: str) -> ResponseFormatJSONObject | ResponseFormatJSONSc
     }
 
 
-def groq_key() -> str:
-    return os.getenv("GROQ_API_KEY", "") or str(dotenv_values(".env").get("GROQ_API_KEY") or "")
-
-
 async def draft_details(
-    request: DraftRequest, model: str, client: AsyncOpenAI | None = None
+    request: DraftRequest, model: str, key: str = "", client: AsyncOpenAI | None = None
 ) -> MachineDraft:
     """One bounded request without retries. Nothing is saved here."""
     owned = client is None
     if client is None:
         client = AsyncOpenAI(
-            base_url="https://api.groq.com/openai/v1",
-            api_key=groq_key(),
+            base_url="https://api.sarvam.ai/v2",
+            api_key=key,
+            default_headers={"api-subscription-key": key},
             timeout=25,
             max_retries=0,
         )
@@ -167,10 +161,9 @@ async def draft_details(
                 {"role": "system", "content": WRITER_SYSTEM},
                 {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
             ],
-            response_format=writer_format(model),
+            response_format=writer_format(),
             temperature=0.2,
             max_tokens=4000,
-            extra_body={"reasoning_format": "hidden"},
         )
         content = result.choices[0].message.content
         if not isinstance(content, str) or len(content) > 18000:

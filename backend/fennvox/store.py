@@ -108,6 +108,9 @@ class Store:
               audio_input_seconds REAL NOT NULL, audio_output_seconds REAL NOT NULL,
               stt_ms REAL NOT NULL, llm_ms REAL NOT NULL, tts_ms REAL NOT NULL,
               tool_ms REAL NOT NULL, usage_complete INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS translations (
+              company_id TEXT NOT NULL, language TEXT NOT NULL, text_key TEXT NOT NULL,
+              text TEXT NOT NULL, PRIMARY KEY(company_id, language, text_key));
             CREATE INDEX IF NOT EXISTS usage_events_time ON usage_events(at);
             CREATE INDEX IF NOT EXISTS usage_events_session ON usage_events(session_id);
             """)

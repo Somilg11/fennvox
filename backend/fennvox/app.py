@@ -7,6 +7,7 @@ import time
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
 
+import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -28,17 +29,29 @@ from .config import Settings
 from .engine import Session
 from .http_guard import HttpGuard
 from .insights import Insights
-from .machine_details import DraftRequest, MachineDetails, draft_details, groq_key
+from .machine_details import DraftRequest, MachineDetails, draft_details
+from .manuals import MAX_TEXT, ManualError, ManualReader
 from .models import Models
 from .policy import PolicyUpdate
 from .provider import Provider
 from .store import Store
+from .translation import Language, Translator
 
 logger = logging.getLogger("fennvox.app")
 settings = Settings()
 store = Store(settings.database)
 models = Models(settings)
 provider = Provider(settings)
+sarvam = httpx.AsyncClient(
+    base_url="https://api.sarvam.ai",
+    timeout=20,
+    headers={"api-subscription-key": settings.api_key("sarvam")},
+)
+storage = httpx.AsyncClient(timeout=20)
+translator = Translator(sarvam)
+manual_reader = ManualReader(sarvam, storage)
+# Which company uploaded each manual. A restart forgets them, and the admin uploads again.
+manual_jobs: dict[str, str] = {}
 access: Access
 limiter = Limiter()
 authoring_lock = asyncio.Lock()
@@ -59,6 +72,8 @@ async def lifespan(app: FastAPI):
     if speech := getattr(models, "speech", None):
         await speech.client.aclose()
     await provider.client.close()
+    await sarvam.aclose()
+    await storage.aclose()
 
 
 app = FastAPI(title="fennvox", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -259,13 +274,13 @@ async def me(found: SignedIn, company: Own) -> dict:
 @app.get("/api/health", dependencies=[Depends(local)])
 async def health() -> dict:
     """Public, so it says whether a call can start and nothing about the setup behind it."""
-    sarvam = settings.provider == "sarvam"
+    hosted = settings.provider == "sarvam"
     return {
         "ready": models.ready and provider.configured,
         "busy": len(active) >= settings.max_sessions,
         "language": settings.language,
-        "languages": ["en-IN", "hi-IN", "hinglish"] if sarvam else ["en-IN"],
-        "speech_backend": "sarvam" if sarvam else "local",
+        "languages": ["en-IN", "hi-IN", "hinglish"] if hosted else ["en-IN"],
+        "speech_backend": "sarvam" if hosted else "local",
     }
 
 
@@ -284,10 +299,22 @@ async def call_page(link: str) -> dict:
     return (await linked_company("call", link))[1]
 
 
+def sarvam_ready() -> bool:
+    return bool(settings.api_key("sarvam"))
+
+
+async def show_board(company: Company, language: str | None, private: bool = False) -> dict:
+    tickets = await company.ticket_board(private=private)
+    ready = sarvam_ready()
+    if language and ready:
+        tickets = await translator.board(company, tickets, language)
+    return {**tickets, "can_translate": ready}
+
+
 @app.get("/api/links/board/{link}", dependencies=[Depends(local)])
-async def board_page(link: str) -> dict:
+async def board_page(link: str, language: Language | None = None) -> dict:
     company, public = await linked_company("board", link)
-    return {**await company.ticket_board(), **public}
+    return {**await show_board(company, language), **public}
 
 
 @app.patch("/api/company", dependencies=[Depends(same_origin)])
@@ -325,22 +352,28 @@ async def change_password(
 
 
 @app.get("/api/board")
-async def board(company: Own) -> dict:
-    return await company.ticket_board(private=True)
+async def board(company: Own, language: Language | None = None) -> dict:
+    return await show_board(company, language, private=True)
 
 
 @app.post("/api/tickets/{ticket_id}/done", dependencies=[Depends(same_origin)])
-async def finish_ticket(ticket_id: str, body: FinishRequest, by: SignedIn, company: Own) -> dict:
+async def finish_ticket(
+    ticket_id: str,
+    body: FinishRequest,
+    by: SignedIn,
+    company: Own,
+    language: Language | None = None,
+) -> dict:
     if not await company.finish_ticket(ticket_id, by.name, body.note):
         raise HTTPException(409, "This ticket is already done or no longer exists")
-    return await company.ticket_board(private=True)
+    return await show_board(company, language, private=True)
 
 
 @app.post("/api/tickets/{ticket_id}/reopen", dependencies=[Depends(same_origin)])
-async def reopen_ticket(ticket_id: str, company: Own) -> dict:
+async def reopen_ticket(ticket_id: str, company: Own, language: Language | None = None) -> dict:
     if not await company.reopen_ticket(ticket_id):
         raise HTTPException(409, "This machine already has an open ticket")
-    return await company.ticket_board(private=True)
+    return await show_board(company, language, private=True)
 
 
 @app.get("/api/machines")
@@ -348,25 +381,67 @@ async def machines(company: Own) -> list:
     return await company.machines()
 
 
+def need_sarvam() -> None:
+    if not sarvam_ready():
+        raise HTTPException(503, "Add SARVAM_API_KEY to the server settings to use this")
+
+
+@app.post("/api/machines/manual", dependencies=[Depends(same_origin)])
+async def upload_manual(request: Request, company: Own, language: Language = "hi-IN") -> dict:
+    """The body is the file itself. Reading takes a while, so the page asks for the result."""
+    need_sarvam()
+    slow_down(f"manual:{company.id}")
+    data = await request.body()
+    try:
+        job = await manual_reader.start(data, language)
+    except ManualError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
+        logger.warning("Manual upload failed: %s", type(exc).__name__)
+        raise HTTPException(502, "Sarvam could not read this now. Try again") from None
+    while len(manual_jobs) >= 500:
+        manual_jobs.pop(next(iter(manual_jobs)))
+    manual_jobs[job] = company.id
+    return {"job": job}
+
+
+@app.get("/api/machines/manual/{job}")
+async def read_manual(job: str, company: Own) -> dict:
+    if manual_jobs.get(job) != company.id:
+        raise HTTPException(404, "This file is no longer here. Upload it again")
+    try:
+        text = await manual_reader.text(job)
+    except ManualError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except Exception as exc:
+        logger.warning("Manual reading failed: %s", type(exc).__name__)
+        raise HTTPException(502, "Sarvam could not read this now. Try again") from None
+    if text is None:
+        return {"ready": False}
+    manual_jobs.pop(job, None)
+    return {"ready": True, "text": text[:MAX_TEXT], "cut": len(text) > MAX_TEXT}
+
+
 @app.get("/api/machines/draft")
 async def machine_drafts(_: SignedIn) -> dict:
-    return {"ready": bool(groq_key())}
+    return {"ready": sarvam_ready()}
 
 
 @app.post("/api/machines/draft", dependencies=[Depends(same_origin)])
 async def draft_machine(body: DraftRequest, company: Own) -> dict:
-    """Groq proposes the details from the admin's own words. The admin saves them, or not."""
-    if not groq_key():
-        raise HTTPException(503, "Add GROQ_API_KEY to the server settings to use this")
+    """A model proposes the details from the admin's own words. The admin saves them, or not."""
+    need_sarvam()
     if authoring_lock.locked():
         raise HTTPException(429, "Another draft is being written. Try again in a moment")
     slow_down(f"draft:{company.id}")
     try:
         async with authoring_lock:
-            return (await draft_details(body, settings.asset_builder_model)).model_dump()
+            return (
+                await draft_details(body, settings.writer_model, settings.api_key("sarvam"))
+            ).model_dump()
     except Exception as exc:
         logger.warning("Machine draft failed: %s", type(exc).__name__)
-        raise HTTPException(502, "Groq could not write this. Try again, or fill it in") from None
+        raise HTTPException(502, "Sarvam could not write this. Try again, or fill it in") from None
 
 
 @app.post("/api/machines", dependencies=[Depends(same_origin)])

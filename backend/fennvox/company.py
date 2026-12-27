@@ -200,6 +200,22 @@ class Company(Store):
             ),
         }
 
+    async def translations(self, language: str, keys: list[str]) -> dict[str, str]:
+        rows = await self.query(
+            "SELECT text_key,text FROM translations WHERE company_id=? AND language=? "
+            f"AND text_key IN ({','.join('?' * len(keys))})",
+            (self.id, language, *keys),
+        )
+        return {row["text_key"]: row["text"] for row in rows}
+
+    async def save_translations(self, language: str, texts: dict[str, str]) -> None:
+        async with self.connect() as db:
+            await db.executemany(
+                "INSERT INTO translations VALUES (?,?,?,?) ON CONFLICT DO NOTHING",
+                [(self.id, language, key, text) for key, text in texts.items()],
+            )
+            await db.commit()
+
     async def finish_ticket(self, ticket_id: str, by: str, note: str) -> bool:
         """False when the ticket is unknown or someone already finished it."""
         return bool(

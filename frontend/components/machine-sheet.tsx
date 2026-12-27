@@ -1,11 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
-import { BookOpen, Check, Plus, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BookOpen, Check, FileText, Plus, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { api } from "@/lib/use-voice";
+import { LANGUAGES } from "@/lib/board-language";
 import type { Machine, MachineDetails, MachineGuide } from "@/lib/machine-file.mjs";
 import { Button } from "./ui/affect-button";
 import { Badge } from "./ui/badge";
 import { FennMascot } from "./ui/fenn-mascot";
+import { Select } from "./ui/select";
 import { SideSheet } from "./ui/side-sheet";
 
 const blank: MachineDetails = { model: "", about: "", other_names: [], problems: [], questions: [], guides: [] };
@@ -17,7 +19,12 @@ const LISTS = [
   { key: "questions", label: "Ask when it breaks", hint: "One per line. The helper asks the first two before it writes a ticket.", placeholder: "Is the belt still moving?", rows: 2, most: 4 },
 ] as const;
 
-/** Everything about one machine. Groq drafts from the admin's words; only Save stores anything. */
+const MAX_NOTES = 40000;
+const MAX_FILE = 10 * 1024 * 1024;
+/** Hindi reading also covers the English on a page, so it suits most manuals. */
+const MANUAL_LANGUAGES = [{ value: "hi-IN", label: "हिन्दी + English" }, ...LANGUAGES.filter(({ value }) => value !== "hi-IN")];
+
+/** Everything about one machine. Sarvam drafts from the admin's words; only Save stores anything. */
 export function MachineSheet({ machine, taken, onSave, ...slide }: {
   machine: Machine | null; taken: (id: string) => boolean; closing: boolean; onClose: () => void; onClosed: () => void; onSave: (machine: Machine) => Promise<string | null>;
 }) {
@@ -26,14 +33,19 @@ export function MachineSheet({ machine, taken, onSave, ...slide }: {
   const [notes, setNotes] = useState("");
   const [unclear, setUnclear] = useState<string[]>([]);
   const [ready, setReady] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState<"draft" | "save" | null>(null);
+  const [busy, setBusy] = useState<"manual" | "draft" | "save" | null>(null);
+  const [manualLanguage, setManualLanguage] = useState("hi-IN");
+  const picker = useRef<HTMLInputElement>(null);
+  const open = useRef(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
+    open.current = true;
     api<{ ready: boolean }>("machines/draft").then((value) => active && setReady(value.ready)).catch(() => active && setReady(false));
     return () => {
       active = false;
+      open.current = false;
     };
   }, []);
   const set = <K extends keyof MachineDetails>(key: K, value: MachineDetails[K]) => setDetails((current) => ({ ...current, [key]: value }));
@@ -48,6 +60,32 @@ export function MachineSheet({ machine, taken, onSave, ...slide }: {
     questions: lines(details.questions),
     guides: details.guides.filter((guide) => guide.task.trim() && guide.steps.trim()),
   });
+  async function readManual(file: File) {
+    setError(null);
+    setNotice(null);
+    if (file.size > MAX_FILE) return setError("This file is over 10 MB. Send only the pages that matter.");
+    setBusy("manual");
+    try {
+      const { job } = await api<{ job: string }>(`machines/manual?language=${manualLanguage}`, { method: "POST", body: file, timeout: 60000 });
+      // Usually a few seconds. A long scan can take minutes.
+      for (let tries = 0; open.current && tries < 90; tries++) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        const result = await api<{ ready: boolean; text?: string; cut?: boolean }>(`machines/manual/${job}`, { timeout: 30000 });
+        if (!open.current) return;
+        if (!result.ready) continue;
+        const joined = [notes.trim(), result.text].filter(Boolean).join("\n\n");
+        const cut = result.cut || joined.length > MAX_NOTES;
+        setNotes(joined.slice(0, MAX_NOTES));
+        setNotice(`${file.name} is in your notes.${cut ? " It was too long, so the end is missing." : ""} Look it over, then write the details.`);
+        return;
+      }
+      if (open.current) setError("Reading takes too long. Try fewer pages.");
+    } catch (reason) {
+      if (open.current) setError(reason instanceof Error ? reason.message : "Sarvam could not read this file.");
+    } finally {
+      if (open.current) setBusy(null);
+    }
+  }
   async function draft() {
     setBusy("draft");
     setError(null);
@@ -62,7 +100,7 @@ export function MachineSheet({ machine, taken, onSave, ...slide }: {
       setUnclear(result.unclear);
       setNotice("Draft ready below. Correct it, tick the steps you have checked, then save.");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Groq could not write this.");
+      setError(reason instanceof Error ? reason.message : "Sarvam could not write this.");
     } finally {
       setBusy(null);
     }
@@ -97,13 +135,19 @@ export function MachineSheet({ machine, taken, onSave, ...slide }: {
             <label>Name<input value={identity.name} required minLength={2} maxLength={60} placeholder="Conveyor 05" onChange={(event) => setIdentity({ ...identity, name: event.target.value })} /></label>
             <label>Place<input value={identity.location} required maxLength={60} placeholder="Packing line C" onChange={(event) => setIdentity({ ...identity, location: event.target.value })} /></label>
           </div>
-          <section className="machine-writer" aria-label="Write with Groq">
-            <header><Sparkles size={15} /><strong>Write it with Groq</strong>{ready !== null && <Badge tone={ready ? "success" : "warning"}>{ready ? "Groq ready" : "Groq key required"}</Badge>}</header>
-            <textarea aria-label="Your notes" rows={4} maxLength={12000} value={notes} placeholder="Tell it in your own words, or paste a page of the manual. What does the machine do? How do you set its timer? What usually breaks?" onChange={(event) => setNotes(event.target.value)} />
+          <section className="machine-writer" aria-label="Write with Sarvam">
+            <header><Sparkles size={15} /><strong>Write it with Sarvam</strong>{ready !== null && <Badge tone={ready ? "success" : "warning"}>{ready ? "Sarvam ready" : "Sarvam key required"}</Badge>}</header>
+            <div className="machine-manual">
+              <input ref={picker} type="file" hidden accept="application/pdf,image/png,image/jpeg" aria-label="Manual file" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void readManual(file); }} />
+              <Button size="sm" variant="secondary" icon={<FileText size={14} />} loading={busy === "manual"} disabled={!ready || !!busy} onClick={() => picker.current?.click()}>{busy === "manual" ? "Reading…" : "Read a manual"}</Button>
+              <Select aria-label="Language of the manual" value={manualLanguage} onValueChange={setManualLanguage} disabled={!ready || !!busy} options={MANUAL_LANGUAGES} />
+              <small>PDF or photo, up to 20 pages and 10 MB.</small>
+            </div>
+            <textarea aria-label="Your notes" rows={4} readOnly={busy === "manual"} maxLength={MAX_NOTES} value={notes} placeholder="Tell it in your own words, or read the manual above. What does the machine do? How do you set its timer? What usually breaks?" onChange={(event) => setNotes(event.target.value)} />
             {unclear.length > 0 && <div className="machine-unclear"><strong>It would help to add</strong><ul>{unclear.map((item) => <li key={item}>{item}</li>)}</ul></div>}
             <div>
               <Button size="sm" variant="secondary" icon={<Sparkles size={14} />} loading={busy === "draft"} disabled={!ready || !nameReady || !!busy} onClick={() => void draft()}>{details.about || details.guides.length ? "Improve details" : "Write details"}</Button>
-              <small>{nameReady ? "Your notes go to Groq. Leave out anything secret." : "Enter the name first."}</small>
+              <small>{nameReady ? "Your notes go to Sarvam. Leave out anything secret." : "Enter the name first."}</small>
             </div>
           </section>
           {notice && <div className="agent-notice mascot-inline-notice" role="status"><FennMascot size={32} expression="success" />{notice}</div>}
@@ -113,7 +157,7 @@ export function MachineSheet({ machine, taken, onSave, ...slide }: {
               <div><strong>Simple questions it can answer</strong><small>Like how to set the timer. No ticket is made for these.</small></div>
               <Button size="sm" variant="ghost" icon={<Plus size={14} />} disabled={details.guides.length >= 12} onClick={() => set("guides", [...details.guides, { task: "", steps: "", from_notes: true, checked: true }])}>Add</Button>
             </header>
-            {!details.guides.length && <p className="machine-guides-empty"><BookOpen size={15} /> No steps yet. Write one, or let Groq suggest some.</p>}
+            {!details.guides.length && <p className="machine-guides-empty"><BookOpen size={15} /> No steps yet. Write one, or let Sarvam suggest some.</p>}
             {details.guides.map((guide, index) => (
               <article key={index} data-checked={guide.checked}>
                 <div><input aria-label={`Question ${index + 1}`} value={guide.task} maxLength={120} placeholder="How to set the timer" onChange={(event) => setGuide(index, { task: event.target.value })} /><Button size="sm" variant="ghost" aria-label={`Remove question ${index + 1}`} icon={<Trash2 size={14} />} onClick={() => set("guides", details.guides.filter((_, position) => position !== index))} /></div>

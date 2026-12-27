@@ -15,6 +15,8 @@ logger = logging.getLogger("fennvox.http")
 
 # A list of 1,000 machines with a description each can reach about 2 MB of Devanagari.
 MAX_BODY_BYTES = 2 * 1024 * 1024
+# A manual is a file. Only this address accepts one, and only from a signed-in admin.
+LARGE_BODIES = {"/api/machines/manual": 10 * 1024 * 1024}
 PRIVATE_HEADERS = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
@@ -34,6 +36,7 @@ class HttpGuard:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        limit = max(self.max_body, LARGE_BODIES.get(scope["path"], 0))
         started = False
         received = 0
 
@@ -50,12 +53,12 @@ class HttpGuard:
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
                 # Content-Length can be absent or wrong, so the stream is counted as well.
-                if received > self.max_body:
+                if received > limit:
                     raise HTTPException(413, "Request body is too large")
             return message
 
         declared = Headers(scope=scope).get("content-length", "0")
-        if not declared.isdecimal() or int(declared[:20]) > self.max_body:
+        if not declared.isdecimal() or int(declared[:20]) > limit:
             response = JSONResponse({"detail": "Request body is too large"}, 413)
             await response(scope, receive, guarded_send)
             return

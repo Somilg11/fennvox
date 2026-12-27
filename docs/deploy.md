@@ -16,8 +16,7 @@ Railway, Render (paid, with a disk) and Fly.io offer these. None has a region in
 | Name | When | Value |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | Build and run | The final address, such as `https://your-app.example`. A change needs a new build |
-| `SARVAM_API_KEY` | Run, secret | Your Sarvam key |
-| `GROQ_API_KEY` | Run, secret, optional | Drafts machine details |
+| `SARVAM_API_KEY` | Run, secret | Your Sarvam key. Used for calls, manuals, machine details and board translation |
 | `FENNVOX_ALLOW_SIGNUP` | Run | `true` to create your company, then `false` |
 | `FENNVOX_MAX_SESSIONS` | Run, optional | Calls at the same time, 4 by default |
 | `FENNVOX_SESSION_SECONDS` | Run, optional | Longest call, 900 by default |
@@ -56,4 +55,4 @@ The file holds names, phone numbers and transcripts. Store it privately.
 
 ## Limits
 
-Anyone with a company link can start calls, which use your Sarvam credits. There is no limit per visitor yet, so keep `FENNVOX_MAX_SESSIONS` low and watch usage. A new version ends the calls in progress.
+Anyone with a company link can start calls, which use your Sarvam credits. Anyone with the board link can switch its language; each text is paid for once per language. There is no limit per visitor yet, so keep `FENNVOX_MAX_SESSIONS` low and watch usage. A new version ends the calls in progress.

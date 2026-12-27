@@ -62,7 +62,7 @@ def spoken(result):
     return [e["text"] for e in result.events if e["type"] == "transcript" and e["role"] != "user"]
 
 
-async def test_groq_draft_is_trimmed_and_keeps_checked_guides():
+async def test_draft_is_trimmed_and_keeps_checked_guides():
     draft = {
         "about": "A belt.",
         "other_names": ["belt", "belt", "x"] + [f"name {n}" for n in range(12)],
@@ -75,7 +75,7 @@ async def test_groq_draft_is_trimmed_and_keeps_checked_guides():
     create = AsyncMock(return_value=SimpleNamespace(choices=[choice]))
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
     request = DraftRequest(name="Conveyor", details=MachineDetails(**DETAILS))
-    result = await draft_details(request, "openai/gpt-oss-20b", client)
+    result = await draft_details(request, "gemma4", client=client)
     assert result.details.model == "Acme B200" and len(result.details.other_names) == 8
     guides = [(g.task, g.steps, g.from_notes, g.checked) for g in result.details.guides]
     assert guides[0] == ("Set the timer", GUIDE["steps"], True, True)
@@ -89,10 +89,10 @@ def test_details_need_an_admin_and_survive_a_plain_import(client, monkeypatch):
     body = {"name": "Conveyor 04", "notes": "Moves boxes"}
     assert client.post("/api/machines/draft", json=body, headers=ORIGIN).status_code == 401
     company = sign_up(client)
-    monkeypatch.setattr(module, "groq_key", lambda: "")
+    monkeypatch.setattr(module, "sarvam_ready", lambda: False)
     assert client.get("/api/machines/draft").json() == {"ready": False}
     assert client.post("/api/machines/draft", json=body, headers=ORIGIN).status_code == 503
-    monkeypatch.setattr(module, "groq_key", lambda: "synthetic")
+    monkeypatch.setattr(module, "sarvam_ready", lambda: True)
     draft = MachineDraft(details=MachineDetails(**DETAILS), unclear=[])
     monkeypatch.setattr(module, "draft_details", AsyncMock(return_value=draft))
     assert client.post("/api/machines/draft", json=body).status_code == 403

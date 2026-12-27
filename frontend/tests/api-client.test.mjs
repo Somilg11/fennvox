@@ -21,6 +21,15 @@ test("requests stay on this site, are bounded and carry the session cookie", asy
   assert.equal(calls[0].headers["Content-Type"], "application/json");
   assert.ok(calls.every((call) => call.credentials === "same-origin" && call.signal instanceof AbortSignal));
 });
+test("a file is sent untouched", async () => {
+  const file = new Blob(["%PDF-"], { type: "application/pdf" });
+  const send = createApiClient(async (_, options) => {
+    assert.equal(options.body, file);
+    assert.equal(options.headers, undefined);
+    return response(200);
+  });
+  await send("machines/manual", { method: "POST", body: file });
+});
 test("an ended sign-in and a wrong address are told apart, and neither is retried", async () => {
   let calls = 0;
   const fail = (status) => createApiClient(async () => (calls++, response(status)))("board");
