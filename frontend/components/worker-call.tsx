@@ -12,6 +12,7 @@ import { api, useVoice, type Caller, type Health } from "@/lib/use-voice";
 import { cleanPhone } from "@/lib/voice-connection.mjs";
 import { languageOptions, type VoiceLanguage } from "@/lib/voice-language.mjs";
 import { FloorHeader } from "./floor-header";
+import { useFloorTheme } from "./floor-theme";
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -50,6 +51,7 @@ function savedCaller(): Caller {
 
 export function WorkerCall({ company }: { company: string }) {
   const voice = useVoice();
+  const light = useFloorTheme() === "light";
   const [health, setHealth] = useState<Health | null>(null);
   const [page, setPage] = useState<{ name: string; phone: string | null; board_link: string } | null>(null);
   const [tab, setTab] = useState<"orb" | "text">("orb");
@@ -132,8 +134,8 @@ export function WorkerCall({ company }: { company: string }) {
   };
   if (badLink)
     return (
-      <div className="floor" lang={text.lang}>
-        <FloorHeader />
+      <div className="contents" lang={text.lang}>
+        <FloorHeader light={text.light} dark={text.dark} />
         <main className="desk-empty desk-center" role="alert">
           <FennMascot size={84} expression="no-results" />
           <strong>{text.badLink}</strong>
@@ -142,8 +144,8 @@ export function WorkerCall({ company }: { company: string }) {
     );
   const status = voice.connected ? clock(seconds) : inCall ? text.states.connecting : page?.name;
   return (
-    <div className="floor" lang={text.lang}>
-      <FloorHeader link={page ? { href: `/board/${page.board_link}`, label: text.board, icon: <ClipboardList size={15} /> } : undefined} />
+    <div className="contents" lang={text.lang}>
+      <FloorHeader light={text.light} dark={text.dark} link={page ? { href: `/board/${page.board_link}`, label: text.board, icon: <ClipboardList size={15} /> } : undefined} />
       <main className="call-main" data-in-call={inCall}>
         <section className="desk-panel call-card">
           <header className="desk-panel-head">
@@ -230,7 +232,7 @@ export function WorkerCall({ company }: { company: string }) {
                 </div>
               ) : (
                 <>
-                  <VoiceOrb state={phase} sampleLevel={sampleLevel} size={228} dots={520} label="" />
+                  <VoiceOrb state={phase} sampleLevel={sampleLevel} size={228} dots={520} light={light} accent={light ? "#c0651a" : undefined} label="" />
                   {inCall ? (
                     <>
                       <p className="call-state" role="status">{text.states[voice.state] ?? text.states.listening}</p>

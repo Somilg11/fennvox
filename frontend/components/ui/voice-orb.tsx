@@ -16,6 +16,8 @@ export type VoiceOrbProps = {
   size?: number;
   dots?: number;
   accent?: string;
+  /** Dark dots, for a light page. */
+  light?: boolean;
   label?: string;
   onPress?: () => void;
   onStateChange?: (state: OrbState) => void;
@@ -37,6 +39,7 @@ export function VoiceOrb({
   size = 228,
   dots = 520,
   accent = "#f1b169",
+  light = false,
   label,
   onPress,
   onStateChange,
@@ -156,7 +159,7 @@ export function VoiceOrb({
         const colorWeight =
           weights.thinking * traveling * 0.72 +
           (weights.listening + weights.speaking) * smooth * 0.8;
-        const resting = 155 + point.depth * 66;
+        const resting = light ? 130 - point.depth * 95 : 155 + point.depth * 66;
         const color = rgb.map((channel) =>
           Math.round(resting * (1 - colorWeight) + channel * colorWeight),
         );
@@ -207,7 +210,7 @@ export function VoiceOrb({
       motion.removeEventListener("change", requestRender);
       repaint.current = null;
     };
-  }, [size, dots, accent]);
+  }, [size, dots, accent, light]);
 
   const caption = label || LABELS[state];
   const drawing = <canvas ref={canvas} aria-hidden="true" />;

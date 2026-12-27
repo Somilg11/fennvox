@@ -30,4 +30,4 @@ Scroll reveals, dialogs, state transitions, expandable capability panels and ico
 
 ### Landing product images
 
-`frontend/public/illustrations/product-preview-light.webp`, `screen-board-light.webp` and `screen-draft-light.webp` are light illustrations made from an earlier version of the ticket board and call page, with invented example tickets. The current pages are dark. The pictures contain no recorded data.
+`frontend/public/illustrations/app-light-board-and-call.webp` is made from screenshots of the current ticket board and call page in light mode, with invented example tickets and a simulated call. `product-preview-light.webp` (no longer used), `screen-board-light.webp` and `screen-draft-light.webp` are light illustrations from an earlier version of those pages. The pictures contain no recorded data.

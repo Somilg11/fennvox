@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
+import { FloorShell } from "@/components/floor-theme";
 import { TicketBoard } from "@/components/ticket-board";
+import { THEME_COOKIE, themeFrom } from "@/lib/floor-theme";
 
 export const viewport: Viewport = { themeColor: "#000000", colorScheme: "dark" };
 export const metadata: Metadata = {
@@ -11,8 +14,8 @@ export const metadata: Metadata = {
 export default async function BoardPage({ params }: { params: Promise<{ company: string }> }) {
   const { company } = await params;
   return (
-    <div className="floor">
+    <FloorShell initial={themeFrom((await cookies()).get(THEME_COOKIE)?.value)}>
       <TicketBoard company={company} />
-    </div>
+    </FloorShell>
   );
 }

@@ -468,6 +468,7 @@ export function AnalyticsDashboard({
               {states.map((row) => (
                 <div key={row.label} style={{ borderColor: row.color }}>
                   <strong>{duration(row.ms)}</strong>
+                  <small className="state-name">{row.label}</small>
                   <small>
                     {stateTotal ? Math.round((row.ms / stateTotal) * 100) : 0}%
                   </small>

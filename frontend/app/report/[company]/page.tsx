@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
+import { FloorShell } from "@/components/floor-theme";
 import { WorkerCall } from "@/components/worker-call";
+import { THEME_COOKIE, themeFrom } from "@/lib/floor-theme";
 
 export const viewport: Viewport = { themeColor: "#000000", colorScheme: "dark" };
 export const metadata: Metadata = {
@@ -9,5 +12,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 export default async function ReportPage({ params }: { params: Promise<{ company: string }> }) {
-  return <WorkerCall company={(await params).company} />;
+  return (
+    <FloorShell initial={themeFrom((await cookies()).get(THEME_COOKIE)?.value)}>
+      <WorkerCall company={(await params).company} />
+    </FloorShell>
+  );
 }

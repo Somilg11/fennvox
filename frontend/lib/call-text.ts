@@ -32,6 +32,8 @@ type CallText = {
   notSent: string;
   again: string;
   board: string;
+  light: string;
+  dark: string;
   urgency: Record<string, string>;
   problems: Record<CallProblem, string>;
 };
@@ -76,6 +78,8 @@ export const CALL_TEXT: Record<VoiceLanguage, CallText> = {
     notSent: "The call ended before you said yes, so nothing was sent.",
     again: "Start another call",
     board: "Ticket board",
+    light: "Light mode",
+    dark: "Dark mode",
     urgency: { low: "Low", normal: "Normal", high: "High", critical: "Critical" },
     problems: {
       caller: "Enter your name and a phone number with at least 10 digits.",
@@ -130,6 +134,8 @@ export const CALL_TEXT: Record<VoiceLanguage, CallText> = {
     notSent: "आपके हाँ बोलने से पहले कॉल बंद हो गई, इसलिए कुछ नहीं भेजा गया।",
     again: "एक और कॉल करें",
     board: "टिकट बोर्ड",
+    light: "लाइट मोड",
+    dark: "डार्क मोड",
     urgency: { low: "कम", normal: "सामान्य", high: "ज़्यादा", critical: "बहुत ज़्यादा" },
     problems: {
       caller: "अपना नाम और कम से कम 10 अंकों का फ़ोन नंबर लिखिए।",
@@ -184,6 +190,8 @@ export const CALL_TEXT: Record<VoiceLanguage, CallText> = {
     notSent: "Aapke haan bolne se pehle call band ho gayi, isliye kuch nahi bheja gaya.",
     again: "Ek aur call karein",
     board: "Ticket board",
+    light: "Light mode",
+    dark: "Dark mode",
     urgency: { low: "Low", normal: "Normal", high: "High", critical: "Critical" },
     problems: {
       caller: "Apna naam aur kam se kam 10 digit ka phone number likhiye.",

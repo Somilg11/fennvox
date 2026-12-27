@@ -64,7 +64,7 @@ export function LandingExperience() {
         >
           <div className="editorial-stage editorial-stage-engine"><EditorialBackdrop scene="engine"/>
             <Image className="hero-dashboard-image"
-              src="/illustrations/product-preview-light.webp"
+              src="/illustrations/app-light-board-and-call.webp"
               alt="The Fennvox ticket board with open and finished tickets, beside a phone showing a call where a worker is asked to check a ticket before it is sent."
               width={2880} height={1680} sizes="(max-width: 760px) 92vw, 1100px" priority
             />
@@ -76,7 +76,7 @@ export function LandingExperience() {
               </h2>
             </div>
             <p>
-              The worker talks on a phone. The ticket lands on a board the whole floor can see. This picture is a light illustration with example tickets.
+              The worker talks on a phone. The ticket lands on a board the whole floor can see. This is the real app in light mode, with example tickets.
             </p>
           </header>
         </section>
