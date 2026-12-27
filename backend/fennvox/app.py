@@ -4,6 +4,7 @@ import json
 import logging
 import secrets
 import time
+from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
 
@@ -29,11 +30,13 @@ from .config import Settings
 from .engine import Session
 from .http_guard import HttpGuard
 from .insights import Insights
+from .limits import DailyMinutes, VisitorLimit, visitor
 from .machine_details import DraftRequest, MachineDetails, draft_details
 from .manuals import MAX_TEXT, ManualError, ManualReader
 from .models import Models
 from .policy import PolicyUpdate
 from .provider import Provider
+from .showcase import Showcase
 from .store import Store
 from .translation import Language, Translator
 
@@ -54,8 +57,19 @@ manual_reader = ManualReader(sarvam, storage)
 manual_jobs: dict[str, str] = {}
 access: Access
 limiter = Limiter()
+visitor_limit = VisitorLimit()
 authoring_lock = asyncio.Lock()
 active: set[str] = set()
+
+
+async def keep_showcase(showcase: Showcase) -> None:
+    """Renew the sample factory and delete what visitors left in it, for as long as we run."""
+    while True:
+        await asyncio.sleep(600)
+        try:
+            await showcase.prepare()
+        except Exception:
+            logger.exception("The sample factory was not renewed")
 
 
 @asynccontextmanager
@@ -63,11 +77,16 @@ async def lifespan(app: FastAPI):
     global access
     await store.initialize()
     access = Access(await store.saved_secret("access_secret"))
-    load_task = asyncio.create_task(asyncio.to_thread(models.load))
+    tasks: list[asyncio.Task] = [asyncio.create_task(asyncio.to_thread(models.load))]
+    if settings.demo_mode:
+        showcase = Showcase(store)
+        await showcase.prepare()
+        tasks.append(asyncio.create_task(keep_showcase(showcase)))
     yield
-    load_task.cancel()
-    with contextlib.suppress(asyncio.CancelledError):
-        await load_task
+    for task in tasks:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
     models.close()
     if speech := getattr(models, "speech", None):
         await speech.client.aclose()
@@ -99,6 +118,12 @@ def admin(request: Request) -> Admin:
     found = access.read(request.cookies.get(COOKIE, ""))
     if found is None:
         raise HTTPException(401, "Sign in first")
+    if found.role == "viewer":
+        if not settings.demo_mode:
+            raise HTTPException(401, "Sign in first")
+        # Decided here for every address at once, so a new one cannot forget it.
+        if request.method not in ("GET", "HEAD"):
+            raise HTTPException(403, "Viewers can look at everything but change nothing")
     return found
 
 
@@ -109,7 +134,7 @@ async def signed_in_company(found: Admin | None) -> Company | None:
     )
     if not found or not rows or password_key(rows[0]["password"]) != found.key:
         return None
-    return store.bind(rows[0]["id"], rows[0]["name"])
+    return Company(store.path, rows[0]["id"], rows[0]["name"], viewer=found.role == "viewer")
 
 
 async def own_company(found: Annotated[Admin, Depends(admin)]) -> Company:
@@ -128,7 +153,7 @@ async def developer_view(company: Own) -> Insights:
     """Showcase views exist only in developer mode, and only for the signed-in company."""
     if not settings.developer_mode:
         raise HTTPException(404, "Developer mode is off")
-    return Insights(company.path, company.id, company.name)
+    return Insights(company.path, company.id, company.name, viewer=company.viewer)
 
 
 Developer = Annotated[Insights, Depends(developer_view)]
@@ -211,18 +236,23 @@ class Caller(Body):
 
 
 async def admit(
-    request: Request, response: Response, company: Company, name: str, saved: str
+    request: Request,
+    response: Response,
+    company: Company,
+    name: str,
+    saved: str,
+    role: str = "admin",
 ) -> dict:
     response.set_cookie(
         COOKIE,
-        access.issue(Admin(company.id, name, password_key(saved))),
+        access.issue(Admin(company.id, name, password_key(saved), role)),
         httponly=True,
         samesite="strict",
         secure=request.headers.get("origin", "").startswith("https://"),
         max_age=LIFETIME,
         path="/",
     )
-    return {"name": name, "company": await company.details()}
+    return {"name": name, "role": role, "company": await company.details()}
 
 
 def slow_down(key: str) -> None:
@@ -230,9 +260,16 @@ def slow_down(key: str) -> None:
         raise HTTPException(429, "Too many attempts. Wait a minute, then try again")
 
 
+@app.get("/api/access", dependencies=[Depends(local)])
+async def sign_in_options() -> dict:
+    """What the sign-in page offers. The viewer account is public on purpose."""
+    viewer = {"email": settings.viewer_email, "password": settings.viewer_password}
+    return {"sign_up": settings.signup_open, "viewer": viewer if settings.demo_mode else None}
+
+
 @app.post("/api/sign-up", dependencies=[Depends(local), Depends(same_origin)])
 async def sign_up(body: SignUpRequest, request: Request, response: Response) -> dict:
-    if not settings.allow_signup:
+    if not settings.signup_open:
         raise HTTPException(403, "New companies are closed on this server")
     slow_down("sign-up")
     password = await asyncio.to_thread(hash_password, body.password)
@@ -245,6 +282,15 @@ async def sign_up(body: SignUpRequest, request: Request, response: Response) -> 
 
 @app.post("/api/sign-in", dependencies=[Depends(local), Depends(same_origin)])
 async def sign_in(body: SignInRequest, request: Request, response: Response) -> dict:
+    if settings.demo_mode and (body.email, body.password) == (
+        settings.viewer_email.lower(),
+        settings.viewer_password,
+    ):
+        sample = await Showcase(store).company()
+        if sample is None:
+            raise HTTPException(503, "The demo is not ready yet. Try again in a moment")
+        row = (await store.query("SELECT password FROM companies WHERE id=?", (sample.id,)))[0]
+        return await admit(request, response, sample, "Viewer", row["password"], "viewer")
     key = f"sign-in:{body.email}"
     slow_down(key)
     account = await store.account(body.email)
@@ -268,7 +314,7 @@ async def sign_out(response: Response) -> dict:
 
 @app.get("/api/me")
 async def me(found: SignedIn, company: Own) -> dict:
-    return {"name": found.name, "company": await company.details()}
+    return {"name": found.name, "role": found.role, "company": await company.details()}
 
 
 @app.get("/api/health", dependencies=[Depends(local)])
@@ -547,6 +593,9 @@ async def websocket(websocket: WebSocket) -> None:
         active.discard(reservation)
 
 
+Send = Callable[[dict], Awaitable[None]]
+
+
 async def run_session(websocket: WebSocket) -> None:
     if not models.ready or not provider.configured:
         await websocket.send_json(
@@ -559,6 +608,10 @@ async def run_session(websocket: WebSocket) -> None:
     async def send(data: dict) -> None:
         async with send_lock:
             await asyncio.wait_for(websocket.send_json(data), 5)
+
+    async def refuse(code: str, message: str) -> None:
+        await send({"type": "error", "message": message, "code": code})
+        await websocket.close(code=1008)
 
     language = websocket.query_params.get("language", settings.language)
     if language not in (
@@ -575,13 +628,43 @@ async def run_session(websocket: WebSocket) -> None:
         caller = Caller.model_validate_json(hello[:1000])
         # Only the playground may call without a phone number.
         signed_in = await signed_in_company(access.read(websocket.cookies.get(COOKIE, "")))
-        developer = bool(settings.developer_mode and signed_in and signed_in.id == company.id)
+        inside = bool(signed_in and signed_in.id == company.id)
+        developer = settings.developer_mode and inside
+        trusted = bool(inside and signed_in and not signed_in.viewer)
         if not caller.phone and not developer:
             raise ValueError("Phone missing")
     except (ValueError, TimeoutError, KeyError):
         await send({"type": "error", "message": "Name and phone are needed", "code": "caller"})
         await websocket.close(code=1008)
         return
+    # An admin's own calls are not counted per address, but they use the same daily minutes.
+    who = None if trusted else visitor(websocket.headers, settings)
+    if who and not visitor_limit.allow(who, settings.calls_per_visitor):
+        await refuse("visitor_limit", "Too many calls from this connection. Try again in an hour")
+        return
+    minutes = DailyMinutes(store)
+    booked = await minutes.book(settings.session_seconds, settings.daily_call_minutes)
+    if booked is None:
+        if who:
+            visitor_limit.give_back(who)
+        await refuse("daily_limit", "The calls for today are used up. Try again tomorrow")
+        return
+    day, allowed = booked
+    begun = time.monotonic()
+    try:
+        await converse(websocket, send, company, language, caller, allowed)
+    finally:
+        await asyncio.shield(minutes.give_back(day, allowed - (time.monotonic() - begun)))
+
+
+async def converse(
+    websocket: WebSocket,
+    send: Send,
+    company: Company,
+    language: str,
+    caller: Caller,
+    allowed: float,
+) -> None:
     session = Session(
         settings,
         company,
@@ -654,19 +737,15 @@ async def run_session(websocket: WebSocket) -> None:
     try:
         await session.start()
         tasks = [asyncio.create_task(receive()), asyncio.create_task(consume())]
-        done, _ = await asyncio.wait(
-            tasks, timeout=settings.session_seconds, return_when=asyncio.FIRST_COMPLETED
-        )
+        done, _ = await asyncio.wait(tasks, timeout=allowed, return_when=asyncio.FIRST_COMPLETED)
         for task in done:
             task.result()
         if not done:
-            minutes = settings.session_seconds // 60
             await send(
                 {
                     "type": "error",
                     "code": "time_limit",
-                    "message": f"This session reached its {minutes}-minute limit. "
-                    "Start a new call to continue.",
+                    "message": "This call reached its time limit. Start a new one to continue.",
                 }
             )
     except (WebSocketDisconnect, RuntimeError):

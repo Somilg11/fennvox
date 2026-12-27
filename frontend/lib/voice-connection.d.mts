@@ -7,6 +7,8 @@ export type CallProblem =
   | "busy"
   | "not_ready"
   | "time_limit"
+  | "visitor_limit"
+  | "daily_limit"
   | "caller"
   | "dropped"
   | "retry";

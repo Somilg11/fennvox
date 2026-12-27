@@ -9,6 +9,7 @@ import { Select } from "./ui/select";
 import { FloorHeader } from "./floor-header";
 import { FennMascot } from "./ui/fenn-mascot";
 import { useRemote } from "./operations-data";
+import { useReadOnly } from "./read-only";
 
 export type BoardTicket = {
   id: string;
@@ -78,7 +79,8 @@ function Machine({ ticket, children }: { ticket: BoardTicket; children: ReactNod
 /** With a company it is the public, read-only board. Without one it is the signed-in admin's
  * own board, with phone numbers and buttons. The server decides which of the two it sends. */
 export function TicketBoard({ company }: { company?: string }) {
-  const admin = !company;
+  const readOnly = useReadOnly();
+  const admin = !company && !readOnly;
   const [language, setLanguage] = useBoardLanguage();
   const inLanguage = language && `?language=${language}`;
   const { data, error, reload, replace } = useRemote<Board>(`${company ? `links/board/${encodeURIComponent(company)}` : "board"}${inLanguage}`, 5000);

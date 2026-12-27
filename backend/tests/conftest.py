@@ -33,6 +33,8 @@ def known_settings(monkeypatch):
 
     monkeypatch.setattr(app.settings, "allow_signup", True)
     monkeypatch.setattr(app.settings, "developer_mode", True)
+    monkeypatch.setattr(app.settings, "demo_mode", False)
+    monkeypatch.setattr(app, "visitor_limit", app.VisitorLimit())
     monkeypatch.setattr(app, "limiter", app.Limiter())
     monkeypatch.setattr(app.settings, "origin", ORIGIN["origin"])
 

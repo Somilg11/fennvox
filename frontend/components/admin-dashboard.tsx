@@ -1,21 +1,43 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/use-voice";
-import { Building2, ClipboardList, Link2, Phone } from "lucide-react";
+import { Building2, ClipboardList, Eye, Link2, Phone } from "lucide-react";
 import { FloorHeader } from "./floor-header";
 import { Button } from "./ui/affect-button";
 import { FennMascot } from "./ui/fenn-mascot";
 import { Workspace, type Admin } from "./workspace";
 
+type Access = { sign_up: boolean; viewer: { email: string; password: string } | null };
+
 function SignIn({ onSignedIn }: { onSignedIn: (admin: Admin) => void }) {
-  const [creating, setCreating] = useState(false);
+  const [wanted, setCreating] = useState(false);
+  const [access, setAccess] = useState<Access | null>(null);
+  // The server decides whether new companies are allowed, and refuses them otherwise.
+  const creating = wanted && access?.sign_up !== false;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     // The landing page links straight to creating a company.
     const timer = setTimeout(() => setCreating(window.location.hash === "#new"), 0);
-    return () => clearTimeout(timer);
+    let active = true;
+    // Without an answer the page still offers the normal sign-in.
+    api<Access>("access").then((value) => active && setAccess(value)).catch(() => {});
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, []);
+  async function enter(path: "sign-up" | "sign-in", body: unknown) {
+    setBusy(true);
+    setError(null);
+    try {
+      onSignedIn(await api<Admin>(path, { method: "POST", body }));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not sign in.");
+      setBusy(false);
+    }
+  }
+  const viewer = access?.viewer;
   return (
     <div className="floor">
       <FloorHeader />
@@ -33,17 +55,9 @@ function SignIn({ onSignedIn }: { onSignedIn: (admin: Admin) => void }) {
         <form
           key={String(creating)}
           className="desk-panel"
-        onSubmit={async (event) => {
+        onSubmit={(event) => {
           event.preventDefault();
-          const body = Object.fromEntries(new FormData(event.currentTarget));
-          setBusy(true);
-          setError(null);
-          try {
-            onSignedIn(await api<Admin>(creating ? "sign-up" : "sign-in", { method: "POST", body }));
-          } catch (reason) {
-            setError(reason instanceof Error ? reason.message : "Could not sign in.");
-            setBusy(false);
-          }
+          void enter(creating ? "sign-up" : "sign-in", Object.fromEntries(new FormData(event.currentTarget)));
         }}
       >
           <header className="desk-panel-head">
@@ -51,6 +65,13 @@ function SignIn({ onSignedIn }: { onSignedIn: (admin: Admin) => void }) {
             <div><h2>{creating ? "Add your company" : "Admin sign in"}</h2><p>{creating ? "Takes one minute." : "Workers do not need this."}</p></div>
           </header>
           <div className="desk-fields">
+            {viewer && (
+              <section className="desk-viewer" aria-labelledby="viewer-title">
+                <div><strong id="viewer-title">Just looking?</strong><p>Explore a sample factory. You can open everything and change nothing.</p></div>
+                <dl><div><dt>Email</dt><dd>{viewer.email}</dd></div><div><dt>Password</dt><dd>{viewer.password}</dd></div></dl>
+                <Button size="lg" loading={busy} icon={<Eye size={16} />} onClick={() => void enter("sign-in", viewer)}>Explore as a viewer</Button>
+              </section>
+            )}
             {creating && (
               <>
                 <label>Company name
@@ -69,9 +90,9 @@ function SignIn({ onSignedIn }: { onSignedIn: (admin: Admin) => void }) {
               <input name="password" type="password" autoComplete={creating ? "new-password" : "current-password"} required minLength={creating ? 8 : 1} maxLength={200} />
             </label>
             {error && <p className="desk-notice" role="alert">{error}</p>}
-            <Button type="submit" size="lg" loading={busy}>{creating ? "Create company" : "Sign in"}</Button>
-            <Button variant="ghost" onClick={() => { setCreating(!creating); setError(null); }}>
-              {creating ? "I already have a company" : "Add a new company"}
+            <Button type="submit" size="lg" variant={viewer ? "secondary" : "primary"} loading={busy}>{creating ? "Create company" : "Sign in"}</Button>
+            <Button variant="ghost" disabled={access?.sign_up === false} onClick={() => { setCreating(!creating); setError(null); }}>
+              {creating ? "I already have a company" : access?.sign_up === false ? "New companies are closed here" : "Add a new company"}
             </Button>
           </div>
         </form>
@@ -115,7 +136,7 @@ export function AdminDashboard() {
   return (
     <Workspace
       admin={admin}
-      onCompany={(company) => setAdmin({ name: company.admin_name ?? admin.name, company })}
+      onCompany={(company) => setAdmin({ ...admin, name: company.admin_name ?? admin.name, company })}
       onSignOut={() => {
         api("sign-out", { method: "POST" }).then(() => setAdmin(null)).catch(() => check());
       }}

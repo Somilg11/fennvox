@@ -9,16 +9,22 @@ import sqlite3
 import uuid
 from typing import Any
 
-from .store import Store, name_key, now
+from .store import SAMPLE_CALLS, Store, name_key, now
 
 MAX_MACHINES = 1000
 
 
 class Company(Store):
-    def __init__(self, path: str, company_id: str, name: str) -> None:
+    def __init__(self, path: str, company_id: str, name: str, viewer: bool = False) -> None:
         super().__init__(path)
         self.id = company_id
         self.name = name
+        # Anyone can sign in as the viewer, so it never sees what other visitors said or their
+        # phone numbers. Every query about calls starts from here.
+        self.viewer = viewer
+        self.calls = "sessions WHERE company_id=?"
+        if viewer:
+            self.calls += f" AND id LIKE '{SAMPLE_CALLS}%'"
 
     async def machines(self) -> list[dict[str, Any]]:
         rows = await self.query(
@@ -108,9 +114,10 @@ class Company(Store):
         )
 
     async def tickets(self) -> list[dict[str, Any]]:
-        return await self.query(
+        rows = await self.query(
             "SELECT * FROM tickets WHERE company_id=? ORDER BY created", (self.id,)
         )
+        return [{**row, "raised_phone": None} for row in rows] if self.viewer else rows
 
     async def open_ticket(self, asset_id: str) -> dict[str, Any] | None:
         """Without the phone number: a different caller hears about this ticket."""
@@ -125,7 +132,7 @@ class Company(Store):
         from .session_records import summarize_session
 
         sessions = await self.query(
-            "SELECT * FROM sessions WHERE company_id=? ORDER BY started DESC LIMIT ?",
+            f"SELECT * FROM {self.calls} ORDER BY started DESC LIMIT ?",
             (self.id, limit),
         )
         if not sessions:
@@ -159,9 +166,7 @@ class Company(Store):
     async def session_record(self, session_id: str) -> dict | None:
         from .session_records import summarize_session
 
-        sessions = await self.query(
-            "SELECT * FROM sessions WHERE id=? AND company_id=?", (session_id, self.id)
-        )
+        sessions = await self.query(f"SELECT * FROM {self.calls} AND id=?", (self.id, session_id))
         if not sessions:
             return None
         events = await self.query(
@@ -184,7 +189,7 @@ class Company(Store):
         fields = (
             "SELECT t.id,t.asset_id,m.name AS asset_name,m.location,t.issue,t.urgency,t.created,"
             f"t.status,t.done_at,t.done_by,t.done_note,t.raised_by"
-            f"{',t.raised_phone' if private else ''} FROM tickets t "
+            f"{',t.raised_phone' if private and not self.viewer else ''} FROM tickets t "
             "LEFT JOIN machines m ON m.company_id=t.company_id AND m.asset_id=t.asset_id "
             "WHERE t.company_id=? AND "
         )

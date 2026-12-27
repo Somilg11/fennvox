@@ -6,14 +6,14 @@ import { securityHeaders } from "./lib/security-headers.mjs";
  */
 const backend = "http://127.0.0.1:8000";
 const site = process.env.NEXT_PUBLIC_SITE_URL;
-/** The backend's own setting decides, so there is one switch. Only this line of .env is used:
+/** The backend's own settings decide, so there is one switch each. Only these lines of .env are used:
  * the other values there are secrets that must never reach the frontend.
  */
-function developerMode() {
-  let value = process.env.FENNVOX_DEVELOPER_MODE;
+function switchedOn(name) {
+  let value = process.env[name];
   try {
     const file = readFileSync(new URL("../.env", import.meta.url), "utf8");
-    value ??= file.match(/^\s*FENNVOX_DEVELOPER_MODE\s*=\s*["']?(\w+)/im)?.[1];
+    value ??= file.match(new RegExp(`^\\s*${name}\\s*=\\s*["']?(\\w+)`, "im"))?.[1];
   } catch {
     // No .env file: the default is off.
   }
@@ -21,7 +21,10 @@ function developerMode() {
 }
 const config = {
   poweredByHeader: false,
-  env: { NEXT_PUBLIC_DEVELOPER_MODE: developerMode() },
+  env: {
+    NEXT_PUBLIC_DEVELOPER_MODE: switchedOn("FENNVOX_DEVELOPER_MODE"),
+    NEXT_PUBLIC_DEMO_MODE: switchedOn("FENNVOX_DEMO_MODE"),
+  },
   // Lets a phone open the development server through its public address.
   allowedDevOrigins: site ? [new URL(site).hostname] : [],
   async rewrites() {

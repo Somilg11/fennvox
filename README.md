@@ -122,6 +122,20 @@ A company created before emails existed signs in with its company name in the em
 
 Set `FENNVOX_DEVELOPER_MODE=true` in `.env` and restart to show how the engine works. The admin sidebar gains the voice playground, analytics, usage, an overview and the engine architecture, the homepage gains its metrics section, and the guide adds a test call in the playground. When it is off, these views are hidden and the server answers 404 for their data. A production frontend reads this setting while it is built.
 
+### Demo mode
+
+Set `FENNVOX_DEMO_MODE=true` to publish the app for people to explore. The sign-in page shows a viewer account, **Add your company** is closed, and a sample factory with invented machines, calls and tickets is created. The viewer can open every page, but the server refuses every change. Viewers see only the sample calls and never a phone number. Visitors can call the sample factory; what they leave is deleted after about an hour, and the samples are renewed daily. Turn on developer mode as well to include the playground, analytics and architecture.
+
+### Call limits
+
+| Limit | Default | Setting |
+| --- | --- | --- |
+| Calls from one network address, then a one-hour pause | 5 | `FENNVOX_CALLS_PER_VISITOR` |
+| Call time per day for the whole server, renewed at midnight UTC | 60 minutes | `FENNVOX_DAILY_CALL_MINUTES` |
+| Longest call | 5 minutes, at most 15 | `FENNVOX_SESSION_SECONDS` |
+
+People behind one internet connection share its calls, so raise the first limit for a real factory. Admins signed in to their own company skip it, but use the daily minutes. The address limit is off while the app only runs on `localhost`.
+
 ### Deploy
 
 The `Dockerfile` runs the whole app in one container with a disk at `/data`. See [Deployment](docs/deploy.md) for settings, steps and backups.
@@ -137,7 +151,7 @@ FENNVOX_ORIGIN=http://localhost:3000,https://your-domain.example
 NEXT_PUBLIC_SITE_URL=https://your-domain.example
 ```
 
-> **Before sharing a public address:** anyone with a company link can start a call, and anyone who can open the site can create a company. Both use your Sarvam credits. Set `FENNVOX_ALLOW_SIGNUP=false` once your companies exist, and keep `FENNVOX_MAX_SESSIONS` low.
+> **Before sharing a public address:** anyone with a company link can start a call, and anyone who can open the site can create a company. Both use your Sarvam credits. The call limits above keep the cost down. Set `FENNVOX_ALLOW_SIGNUP=false` once your companies exist, and keep `FENNVOX_MAX_SESSIONS` low.
 
 ## Security and scope
 

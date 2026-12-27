@@ -68,6 +68,7 @@ class Admin:
     company: str
     name: str
     key: str
+    role: str = "admin"
 
 
 class Access:
@@ -82,6 +83,7 @@ class Access:
             "company": admin.company,
             "name": admin.name,
             "key": admin.key,
+            "role": admin.role,
             "until": int(time.time()) + LIFETIME,
         }
         body = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode()
@@ -96,4 +98,9 @@ class Access:
         payload = json.loads(base64.urlsafe_b64decode(body))
         if payload["until"] < time.time():
             return None
-        return Admin(payload["company"], payload["name"], payload.get("key", ""))
+        return Admin(
+            payload["company"],
+            payload["name"],
+            payload.get("key", ""),
+            payload.get("role", "admin"),
+        )

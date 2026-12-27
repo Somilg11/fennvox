@@ -11,12 +11,8 @@ from .store import now
 class Insights(Company):
     async def operations_report(self) -> dict:
         records = await self.session_records(100)
-        tickets = await self.query(
-            "SELECT * FROM tickets WHERE company_id=? ORDER BY created DESC LIMIT 100", (self.id,)
-        )
-        totals = (
-            await self.query("SELECT count(*) AS n FROM sessions WHERE company_id=?", (self.id,))
-        )[0]
+        tickets = (await self.tickets())[-100:]
+        totals = (await self.query(f"SELECT count(*) AS n FROM {self.calls}", (self.id,)))[0]
         ticket_count = (
             await self.query("SELECT count(*) AS n FROM tickets WHERE company_id=?", (self.id,))
         )[0]
@@ -101,15 +97,13 @@ class Insights(Company):
     async def analytics(self) -> dict:
         events = await self.query(
             "SELECT kind,data,at FROM events WHERE session_id IN "
-            "(SELECT id FROM sessions WHERE company_id=?) ORDER BY id DESC LIMIT 10000",
+            f"(SELECT id FROM {self.calls}) ORDER BY id DESC LIMIT 10000",
             (self.id,),
         )
         parsed = [(e["kind"], json.loads(e["data"])) for e in events]
         turns = [data for kind, data in parsed if kind == "turn"]
         tools = [data for kind, data in parsed if kind == "tool"]
-        count = await self.query(
-            "SELECT count(*) AS n FROM sessions WHERE company_id=?", (self.id,)
-        )
+        count = await self.query(f"SELECT count(*) AS n FROM {self.calls}", (self.id,))
         tickets = await self.query(
             "SELECT count(*) AS n FROM tickets WHERE company_id=?", (self.id,)
         )
@@ -121,8 +115,8 @@ class Insights(Company):
             if event["kind"] == "tool" and event["at"][:10] in days
         )
         daily_sessions = await self.query(
-            "SELECT substr(started,1,10) AS day,count(*) AS count FROM sessions "
-            "WHERE company_id=? AND substr(started,1,10)>=? GROUP BY day ORDER BY day",
+            f"SELECT substr(started,1,10) AS day,count(*) AS count FROM {self.calls} "
+            "AND substr(started,1,10)>=? GROUP BY day ORDER BY day",
             (self.id, days[0]),
         )
         return {
@@ -167,10 +161,7 @@ class Insights(Company):
     async def usage_report(self, days: int) -> dict:
         start = (datetime.now(UTC).date() - timedelta(days=days - 1)).isoformat()
         # Usage rows name only their call, so the call decides whose they are.
-        rows = (
-            "usage_events WHERE at>=? "
-            "AND session_id IN (SELECT id FROM sessions WHERE company_id=?)"
-        )
+        rows = f"usage_events WHERE at>=? AND session_id IN (SELECT id FROM {self.calls})"
         scope = (start, self.id)
         fields = (
             "count(*) AS turns,count(DISTINCT session_id) AS sessions,"

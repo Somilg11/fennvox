@@ -36,6 +36,10 @@ CREATE TABLE tickets (
   done_at TEXT, done_by TEXT, done_note TEXT)"""
 
 
+# Marks the company that demo mode shows to everyone, and the invented calls in it.
+SAMPLE_COMPANY = "sample_company"
+SAMPLE_CALLS = "sample-"
+
 # The public address of each page is its own value, so an admin can change one of them.
 LINKS = {"call": "call_link", "board": "board_link"}
 
@@ -108,6 +112,7 @@ class Store:
               audio_input_seconds REAL NOT NULL, audio_output_seconds REAL NOT NULL,
               stt_ms REAL NOT NULL, llm_ms REAL NOT NULL, tts_ms REAL NOT NULL,
               tool_ms REAL NOT NULL, usage_complete INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS call_time (day TEXT PRIMARY KEY, seconds REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS translations (
               company_id TEXT NOT NULL, language TEXT NOT NULL, text_key TEXT NOT NULL,
               text TEXT NOT NULL, PRIMARY KEY(company_id, language, text_key));
@@ -183,7 +188,12 @@ class Store:
         return (await self.query("SELECT value FROM metadata WHERE key=?", (key,)))[0]["value"]
 
     async def add_company(
-        self, name: str, password: str, email: str | None = None, admin_name: str | None = None
+        self,
+        name: str,
+        password: str,
+        email: str | None = None,
+        admin_name: str | None = None,
+        sample: bool = False,
     ) -> "Company":
         """Create a company from an already hashed password. Raises ValueError if it exists."""
         from .policy import TOOL_POLICY
@@ -193,7 +203,13 @@ class Store:
         company_id = f"{words or 'company'}-{secrets.token_hex(4)}"
         async with self.connect() as db:
             await db.execute("BEGIN IMMEDIATE")
-            first = not await (await db.execute("SELECT 1 FROM companies LIMIT 1")).fetchone()
+            others = await db.execute(
+                "SELECT 1 FROM companies WHERE id NOT IN "
+                "(SELECT value FROM metadata WHERE key=?) LIMIT 1",
+                (SAMPLE_COMPANY,),
+            )
+            # The sample factory is public, so it must never take over older private records.
+            first = not sample and not await others.fetchone()
             try:
                 await db.execute(
                     "INSERT INTO companies(id,name,name_key,password,created,call_link,board_link,"
@@ -221,6 +237,12 @@ class Store:
                 "INSERT INTO rules VALUES (?,?,1,?)",
                 [(company_id, tool, now()) for tool in TOOL_POLICY],
             )
+            if sample:
+                await db.execute(
+                    "INSERT INTO metadata VALUES (?,?) "
+                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (SAMPLE_COMPANY, company_id),
+                )
             if first:
                 for table in ("sessions", "tickets", "policy_audit"):
                     await db.execute(

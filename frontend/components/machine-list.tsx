@@ -6,6 +6,7 @@ import type { Machine } from "@/lib/machine-file.mjs";
 import { MachineImport, downloadMachines } from "./machine-import";
 import { MachineSheet } from "./machine-sheet";
 import { useRemote } from "./operations-data";
+import { useReadOnly } from "./read-only";
 import { RemoteState } from "./remote-state";
 import { Button } from "./ui/affect-button";
 import { Badge } from "./ui/badge";
@@ -22,6 +23,7 @@ const key = (id: string) => id.toLowerCase().replace(/[\s\-_/.]+/g, "");
 export function MachineList() {
   const { data, error, reload, replace } = useRemote<Machine[]>("machines");
   const [sheet, setSheet] = useState<{ kind: "edit"; machine: Machine | null } | { kind: "import" } | { kind: "remove"; machine: Machine } | null>(null);
+  const readOnly = useReadOnly();
   const [closing, setClosing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -70,10 +72,10 @@ export function MachineList() {
           <span className="asset-hero-icon"><Factory size={24} /></span>
           <div><h2>Teach the helper your machines</h2><p>Add the number, model and its manual. Sarvam drafts the rest, you check it, and workers get answers on the call.</p></div>
         </div>
-        <div className="machine-actions">
+        {!readOnly && <div className="machine-actions">
           <Button size="sm" variant="secondary" icon={<FileSpreadsheet size={15} />} onClick={() => open({ kind: "import" })}>Import list</Button>
           <Button size="sm" icon={<Plus size={15} />} onClick={() => open({ kind: "edit", machine: null })}>Add machine</Button>
-        </div>
+        </div>}
       </section>
       {(!sheet || closing) && notice && <div className="agent-notice mascot-inline-notice" role="status"><FennMascot size={36} expression="saved" />{notice}</div>}
       {!sheet && (failure || error) && <div className="agent-error mascot-inline-notice" role="alert"><FennMascot size={34} expression="alert" />{failure || error}</div>}
@@ -100,14 +102,14 @@ export function MachineList() {
                 <p>{machine.details?.about || "The helper knows only its name and place. Add details so it can answer questions."}</p>
                 <div className="agent-card-meta"><span><MapPin size={12} />{machine.location}</span><span><BookOpen size={12} />{count(guides, "answer")}</span><span><MessageCircleQuestion size={12} />{count(machine.details?.questions?.length ?? 0, "question")}</span></div>
                 <div className="agent-card-actions">
-                  <Button size="sm" variant="secondary" icon={<Edit3 size={14} />} aria-label={`Edit ${machine.asset_id}`} onClick={() => open({ kind: "edit", machine })}>{machine.details?.about ? "Edit details" : "Add details"}</Button>
-                  <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} aria-label={`Remove ${machine.asset_id}`} onClick={() => open({ kind: "remove", machine })} />
+                  <Button size="sm" variant="secondary" icon={<Edit3 size={14} />} aria-label={`${readOnly ? "View" : "Edit"} ${machine.asset_id}`} onClick={() => open({ kind: "edit", machine })}>{readOnly ? "View details" : machine.details?.about ? "Edit details" : "Add details"}</Button>
+                  {!readOnly && <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} aria-label={`Remove ${machine.asset_id}`} onClick={() => open({ kind: "remove", machine })} />}
                 </div>
               </article>
             );
           })}
           {!machines.length && query.trim() && <div className="agent-filter-empty"><FennMascot size={60} expression="no-results" /><strong>No machine matches</strong><p>Try its number, name, model or place.</p><Button size="sm" variant="ghost" onClick={() => setQuery("")}>Clear search</Button></div>}
-          {!query.trim() && <button type="button" className="agent-new-card" onClick={() => open({ kind: "edit", machine: null })}><FennMascot size={64} expression="welcome" /><strong>Add a machine</strong><span>Number, model and a few words.</span></button>}
+          {!query.trim() && !readOnly && <button type="button" className="agent-new-card" onClick={() => open({ kind: "edit", machine: null })}><FennMascot size={64} expression="welcome" /><strong>Add a machine</strong><span>Number, model and a few words.</span></button>}
         </div>
       </section>
       {sheet?.kind === "edit" && (

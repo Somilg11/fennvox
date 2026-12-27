@@ -23,13 +23,28 @@ class Settings(BaseSettings):
     origin: str = "http://localhost:3000"
     # Turn off once your companies exist, so strangers cannot create one and use your credits.
     allow_signup: bool = True
+    # A public demo: nobody can create a company, and the sign-in page shows a viewer account
+    # that can look at a sample factory and change nothing.
+    demo_mode: bool = False
+    viewer_email: str = "viewer@fennvox.example"
+    viewer_password: str = "explore-fennvox"
+    # Calls from one network address before it has to wait an hour. Signed-in admins have no limit.
+    calls_per_visitor: int = Field(default=5, ge=1, le=1000)
+    # Call time per day for the whole server, so the speech credits cannot run out in one day.
+    daily_call_minutes: int = Field(default=60, ge=1, le=1440)
+    # The header in which the host gives the visitor's address. The host must set it itself.
+    client_ip_header: str = "x-real-ip"
     # Shows the playground, agents, analytics, usage and architecture to signed-in admins.
     developer_mode: bool = False
     silence_ms: int = Field(default=640, ge=160, le=2000)
     pre_roll_ms: int = Field(default=256, ge=32, le=1000)
     max_utterance_ms: int = Field(default=20000, ge=1000, le=30000)
     max_sessions: int = Field(default=4, ge=1, le=20)
-    session_seconds: int = Field(default=900, ge=60, le=1800)
+    session_seconds: int = Field(default=300, ge=60, le=900)
+
+    @property
+    def signup_open(self) -> bool:
+        return self.allow_signup and not self.demo_mode
 
     @property
     def origins(self) -> list[str]:

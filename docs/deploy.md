@@ -19,7 +19,12 @@ Railway, Render (paid, with a disk) and Fly.io offer these. None has a region in
 | `SARVAM_API_KEY` | Run, secret | Your Sarvam key. Used for calls, manuals, machine details and board translation |
 | `FENNVOX_ALLOW_SIGNUP` | Run | `true` to create your company, then `false` |
 | `FENNVOX_MAX_SESSIONS` | Run, optional | Calls at the same time, 4 by default |
-| `FENNVOX_SESSION_SECONDS` | Run, optional | Longest call, 900 by default |
+| `FENNVOX_SESSION_SECONDS` | Run, optional | Longest call, 300 by default, at most 900 |
+| `FENNVOX_CALLS_PER_VISITOR` | Run, optional | Calls from one network address before a one-hour pause, 5 by default |
+| `FENNVOX_DAILY_CALL_MINUTES` | Run, optional | Call time per day for the whole server, 60 by default |
+| `FENNVOX_CLIENT_IP_HEADER` | Run | The header in which the host gives the visitor's address, `x-real-ip` by default. See below |
+| `FENNVOX_DEMO_MODE` | Build and run, optional | `true` for a public demo: a viewer account with sample data, and no new companies |
+| `FENNVOX_VIEWER_PASSWORD` | Run, optional | Password shown to viewers. It is public, so never reuse a real one |
 | `FENNVOX_DEVELOPER_MODE` | Build and run, optional | `true` shows the playground, analytics and architecture |
 | `FENNVOX_ORIGIN` | Run, optional | Only for extra addresses, separated by commas. It replaces the site address, so list that too |
 
@@ -33,6 +38,20 @@ Never pass a key as a build argument: build arguments stay readable in the image
 4. Set the health check path to `/api/health`. It answers 200 once the servers run, and `"ready": true` when a Sarvam key is set. It does not test the key.
 5. Open `/admin#new`, create your company, then set `FENNVOX_ALLOW_SIGNUP=false` and restart.
 6. Open the call link on a phone and make one real call.
+
+For a public demo, skip step 5: set `FENNVOX_DEMO_MODE=true` and `FENNVOX_DEVELOPER_MODE=true` before you build, and share the site address. To have your own company beside the sample one, create it before you turn demo mode on.
+
+## The visitor's address
+
+The call limit counts per network address, which only the host knows. Railway names `X-Real-IP` and Fly.io `Fly-Client-IP` (set `fly-client-ip`). For Render, look it up first. Without the header all visitors share one allowance.
+
+The hosts do not say clearly whether a visitor can fake these headers, so test it once after you deploy. The check opens a few silent calls that each claim another address. It uses no speech credits, but your connection then waits an hour:
+
+```bash
+.venv/bin/python scripts/check_call_limit.py https://your-app.example your-call-link
+```
+
+The daily minutes hold in any case, because they do not depend on an address.
 
 ## Try it on this computer
 
@@ -55,4 +74,4 @@ The file holds names, phone numbers and transcripts. Store it privately.
 
 ## Limits
 
-Anyone with a company link can start calls, which use your Sarvam credits. Anyone with the board link can switch its language; each text is paid for once per language. There is no limit per visitor yet, so keep `FENNVOX_MAX_SESSIONS` low and watch usage. A new version ends the calls in progress.
+Anyone with a company link can start calls, which use your Sarvam credits. Anyone with the board link can switch its language; each text is paid for once per language. The call limits cap how much call time a day can cost. They do not cover manuals, machine details and translations, which need an admin or are paid for once. A few silent connections can still keep all lines busy for a while. A new version ends the calls in progress.

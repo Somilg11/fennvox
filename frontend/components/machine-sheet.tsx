@@ -4,6 +4,7 @@ import { BookOpen, Check, FileText, Plus, ShieldCheck, Sparkles, Trash2 } from "
 import { api } from "@/lib/use-voice";
 import { LANGUAGES } from "@/lib/board-language";
 import type { Machine, MachineDetails, MachineGuide } from "@/lib/machine-file.mjs";
+import { useReadOnly } from "./read-only";
 import { Button } from "./ui/affect-button";
 import { Badge } from "./ui/badge";
 import { FennMascot } from "./ui/fenn-mascot";
@@ -30,6 +31,7 @@ export function MachineSheet({ machine, taken, onSave, ...slide }: {
 }) {
   const [identity, setIdentity] = useState({ asset_id: machine?.asset_id ?? "", name: machine?.name ?? "", location: machine?.location ?? "" });
   const [details, setDetails] = useState<MachineDetails>({ ...blank, ...machine?.details });
+  const readOnly = useReadOnly();
   const [notes, setNotes] = useState("");
   const [unclear, setUnclear] = useState<string[]>([]);
   const [ready, setReady] = useState<boolean | null>(null);
@@ -125,7 +127,7 @@ export function MachineSheet({ machine, taken, onSave, ...slide }: {
       {...slide}
     >
       <form className="machine-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        <div className="asset-sheet-body agent-profile-form">
+        <fieldset disabled={readOnly} className="asset-sheet-body agent-profile-form">
           {error && <div className="agent-error mascot-inline-notice" role="alert"><FennMascot size={32} expression="alert" />{error}</div>}
           <div className="agent-form-row">
             <label>Machine number<input value={identity.asset_id} disabled={!!machine} required minLength={2} maxLength={20} pattern="[A-Za-z0-9][A-Za-z0-9 .\/_\-]*" title="Letters, numbers, spaces and - / . _" placeholder="CV-05" onChange={(event) => setIdentity({ ...identity, asset_id: event.target.value.toUpperCase() })} /></label>
@@ -135,7 +137,7 @@ export function MachineSheet({ machine, taken, onSave, ...slide }: {
             <label>Name<input value={identity.name} required minLength={2} maxLength={60} placeholder="Conveyor 05" onChange={(event) => setIdentity({ ...identity, name: event.target.value })} /></label>
             <label>Place<input value={identity.location} required maxLength={60} placeholder="Packing line C" onChange={(event) => setIdentity({ ...identity, location: event.target.value })} /></label>
           </div>
-          <section className="machine-writer" aria-label="Write with Sarvam">
+          {!readOnly && <section className="machine-writer" aria-label="Write with Sarvam">
             <header><Sparkles size={15} /><strong>Write it with Sarvam</strong>{ready !== null && <Badge tone={ready ? "success" : "warning"}>{ready ? "Sarvam ready" : "Sarvam key required"}</Badge>}</header>
             <div className="machine-manual">
               <input ref={picker} type="file" hidden accept="application/pdf,image/png,image/jpeg" aria-label="Manual file" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void readManual(file); }} />
@@ -149,7 +151,7 @@ export function MachineSheet({ machine, taken, onSave, ...slide }: {
               <Button size="sm" variant="secondary" icon={<Sparkles size={14} />} loading={busy === "draft"} disabled={!ready || !nameReady || !!busy} onClick={() => void draft()}>{details.about || details.guides.length ? "Improve details" : "Write details"}</Button>
               <small>{nameReady ? "Your notes go to Sarvam. Leave out anything secret." : "Enter the name first."}</small>
             </div>
-          </section>
+          </section>}
           {notice && <div className="agent-notice mascot-inline-notice" role="status"><FennMascot size={32} expression="success" />{notice}</div>}
           <label>What it does<textarea rows={3} maxLength={600} value={details.about} placeholder="Moves packed boxes from the line to the dock." onChange={(event) => set("about", event.target.value)} /></label>
           <div className="machine-guides">
@@ -174,10 +176,10 @@ export function MachineSheet({ machine, taken, onSave, ...slide }: {
               <textarea rows={field.rows} value={details[field.key].join("\n")} placeholder={field.placeholder} onChange={(event) => set(field.key, event.target.value.split("\n").slice(0, field.most))} />
             </label>
           ))}
-        </div>
+        </fieldset>
         <footer className="asset-sheet-footer">
-          <span className="machine-foot">{unchecked > 0 ? `${unchecked} unchecked: callers will not hear ${unchecked === 1 ? "it" : "them"}` : <><ShieldCheck size={14} /> Callers hear only this</>}</span>
-          <Button size="sm" type="submit" loading={busy === "save"} disabled={!!busy} icon={<Check size={14} />}>{machine ? "Save changes" : "Add machine"}</Button>
+          <span className="machine-foot">{readOnly ? "Viewers can look but not change anything" : unchecked > 0 ? `${unchecked} unchecked: callers will not hear ${unchecked === 1 ? "it" : "them"}` : <><ShieldCheck size={14} /> Callers hear only this</>}</span>
+          {!readOnly && <Button size="sm" type="submit" loading={busy === "save"} disabled={!!busy} icon={<Check size={14} />}>{machine ? "Save changes" : "Add machine"}</Button>}
         </footer>
       </form>
     </SideSheet>

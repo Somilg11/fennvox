@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, Copy, Pencil, Shuffle } from "lucide-react";
 import { api } from "@/lib/use-voice";
+import { useReadOnly } from "./read-only";
 import { Button } from "./ui/affect-button";
 
 export type Company = { id: string; name: string; phone: string | null; call_link: string; board_link: string; email: string | null; admin_name: string | null };
@@ -62,6 +63,7 @@ function LinkSetting({ page, company, onChange }: { page: Page; company: Company
   const { path, title, text } = PAGES[page];
   const [value, setValue] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const readOnly = useReadOnly();
   const editing = value !== null;
   return (
     <SettingForm
@@ -98,7 +100,7 @@ function LinkSetting({ page, company, onChange }: { page: Page; company: Company
                 setTimeout(() => setCopied(false), 2000);
               }}>{copied ? "Copied" : "Copy"}</Button>
               <Link href={path + company[page]} target="_blank" aria-label={`Open: ${title}`}><ArrowUpRight size={14} />Open</Link>
-              <Button size="sm" variant="ghost" aria-label={`Change: ${title}`} icon={<Pencil size={13} />} onClick={() => setValue(company[page])}>Change</Button>
+              {!readOnly && <Button size="sm" variant="ghost" aria-label={`Change: ${title}`} icon={<Pencil size={13} />} onClick={() => setValue(company[page])}>Change</Button>}
             </span>
           </div>
         )}
@@ -115,6 +117,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 export function CompanySettings({ company, onCompany }: { company: Company; onCompany: (company: Company) => void }) {
+  const readOnly = useReadOnly();
   const change = async (body: Partial<Company>) => onCompany(await api<Company>("company", { method: "PATCH", body }));
   return (
     <div className="settings">
@@ -123,12 +126,12 @@ export function CompanySettings({ company, onCompany }: { company: Company; onCo
         <LinkSetting page="board_link" company={company} onChange={change} />
       </Group>
       <Group title="Company" text="Shown on your call page and ticket board.">
-        <CompanyForm company={company} onChange={change} />
+        <fieldset disabled={readOnly} className="settings-lock"><CompanyForm company={company} onChange={change} /></fieldset>
       </Group>
-      <Group title="Your account" text={company.email ? "You sign in with this email." : "Add an email. Until then you sign in with the company name."}>
+      {!readOnly && <Group title="Your account" text={company.email ? "You sign in with this email." : "Add an email. Until then you sign in with the company name."}>
         <AccountForm company={company} onChange={change} />
         <PasswordForm />
-      </Group>
+      </Group>}
     </div>
   );
 }

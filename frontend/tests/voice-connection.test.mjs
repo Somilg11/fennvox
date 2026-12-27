@@ -10,7 +10,7 @@ test("every failure becomes a code the call page can explain", () => {
   assert.equal(mediaProblem(new DOMException("raw browser text", "SecurityError")), "insecure");
   assert.equal(mediaProblem(Object.assign(new Error("x"), { name: "LocalApiError" })), "offline");
   assert.equal(mediaProblem("odd"), "dropped");
-  assert.equal(callProblem("time_limit"), "time_limit");
+  for (const code of ["time_limit", "visitor_limit", "daily_limit"]) assert.equal(callProblem(code), code);
   assert.equal(callProblem("TimeoutError"), "retry");
 });
 test("phone numbers are accepted the way people write them", () => {

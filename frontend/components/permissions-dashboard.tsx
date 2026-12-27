@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { Select } from "@/components/ui/select";
+import { useReadOnly } from "./read-only";
 import { FennMascot } from "./ui/fenn-mascot";
 import { RemoteState } from "./remote-state";
 import { api } from "@/lib/use-voice";
@@ -60,9 +61,11 @@ const contracts: Record<string, string[]> = {
     "Atomic duplicate prevention and idempotency",
   ],
 };
+/** Viewers see the rules with every switch disabled. */
 export function PermissionsDashboard() {
   const { data, error, reload, replace } =
     useRemote<Permissions>("permissions");
+  const readOnly = useReadOnly();
   const [selected, setSelected] = useState("create_ticket");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -147,7 +150,7 @@ export function PermissionsDashboard() {
               {modes.map((item) => (
                 <button
                   key={item.id}
-                  disabled={!policy || saving}
+                  disabled={!policy || saving || readOnly}
                   aria-pressed={mode === item.id}
                   onClick={() =>
                     update(
@@ -221,7 +224,7 @@ export function PermissionsDashboard() {
                   />
                   <Select
                     aria-label={`${row.label} permission`}
-                    disabled={saving}
+                    disabled={saving || readOnly}
                     value={row.enabled ? "enabled" : "blocked"}
                     onValueChange={(value) =>
                       update({ [row.name]: value === "enabled" })

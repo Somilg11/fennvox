@@ -64,7 +64,8 @@ import { CompanySettings, type Company } from "./company-settings";
 import { ShareLinks } from "./share-links";
 import { GuideTour, PLAYGROUND_STEP, type GuideView } from "./guide-tour";
 import { TicketBoard } from "./ticket-board";
-export type Admin = { name: string; company: Company };
+import { ReadOnly } from "./read-only";
+export type Admin = { name: string; role?: "admin" | "viewer"; company: Company };
 type View =
   | "tickets"
   | "machines"
@@ -158,6 +159,7 @@ function Empty({
 }
 export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSignOut: () => void; onCompany: (company: Company) => void }) {
   const voice = useVoice();
+  const viewer = admin.role === "viewer";
   const startSession = (typed: boolean) =>
     void voice.start(admin.company.call_link, { name: admin.name, phone: "" }, { typed });
   const [view, showView] = useState<View>("tickets");
@@ -374,7 +376,7 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
         </Link>
         <div className="sidebar-workspace">
           <span>{admin.company.name}</span>
-          <Badge>{DEVELOPER_MODE ? "Developer" : "Admin"}</Badge>
+          <Badge>{viewer ? "Viewer" : DEVELOPER_MODE ? "Developer" : "Admin"}</Badge>
         </div>
         {DEVELOPER_MODE && <label className="sidebar-search">
           <Search size={15} />
@@ -433,6 +435,7 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
             <strong>{viewLabels[view]}</strong>
           </div>
           <div>
+            {viewer && <Badge tone="info">Sample data, view only</Badge>}
             <AgentIsland
               onReturn={view === "playground" ? undefined : () => setView("playground")}
               state={voice.state}
@@ -476,6 +479,7 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
               </button>
             </div>
           )}
+          <ReadOnly value={viewer}>
           <ViewBoundary key={view} name={viewLabels[view]}>
           {view === "playground" && (
             <>
@@ -924,6 +928,7 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
             />
           )}
           </ViewBoundary>
+          </ReadOnly>
           <footer>
             <span>
               <Image src="/brand/fennvox-mark.png" unoptimized alt="" width={19} height={19} />

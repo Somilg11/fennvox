@@ -16,6 +16,7 @@ Fennvox is a voice helpdesk for factory and warehouse workers: a FastAPI voice e
 - `/report/<company>` and `/board/<company>` are public. The call page sends the caller's name and phone as the first WebSocket message, never in the address.
 - A public address is `call_link` or `board_link`, not the company ID, so an admin can replace either one. The cookie names the current password, so changing it ends other sign-ins.
 - Machine notes live in `machines.details` as JSON. The `answer_from_notes` step is the only place where model wording reaches a caller in the maintenance flow, and it receives only `usable()` notes: unchecked guides never leave the database. It cannot write a ticket.
+- `limits.py` holds the call limits and `showcase.py` the sample factory of demo mode. The viewer role is refused every change in one place, `admin()` in `app.py`.
 - `FENNVOX_DEVELOPER_MODE` guards the developer routes in `app.py` and, through `next.config.mjs`, the matching views.
 - The frontend forwards `/ws` and `/api` to port 8000, so every request reaches the backend from this computer. Only the signed cookie identifies an admin.
 - Older databases are upgraded at startup. Rows without a company are adopted by the first company created. The unused tables from earlier versions are left in place.

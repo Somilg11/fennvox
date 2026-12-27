@@ -20,7 +20,9 @@ export function failureMessage(status, detail) {
     return "Some details are missing or invalid. Check the fields and try again.";
   const specific =
     typeof detail === "string" && detail && detail !== "Not Found";
-  if (specific && ![401, 403, 500].includes(status)) return detail;
+  // Only a wrong address needs setup advice. Any other refusal explains itself.
+  const setup = status === 403 && ["Invalid origin", "Local laptop access only"].includes(detail);
+  if (specific && !setup && ![401, 500].includes(status)) return detail;
   return apiFailure(status);
 }
 async function failure(response) {

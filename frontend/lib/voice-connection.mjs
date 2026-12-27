@@ -15,5 +15,5 @@ export function cleanPhone(value) {
 }
 /** Server codes for a failed turn are exception names; the caller only needs to try again. */
 export function callProblem(code) {
-  return ["not_ready", "time_limit", "caller"].includes(code) ? code : "retry";
+  return ["not_ready", "time_limit", "visitor_limit", "daily_limit", "caller"].includes(code) ? code : "retry";
 }

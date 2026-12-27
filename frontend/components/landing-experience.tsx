@@ -14,10 +14,13 @@ import { LandingUseCases } from "./landing-use-cases";
 import { EditorialBackdrop, FennecPeek } from "./editorial-art";
 import { LandingFeatures } from "./landing-features";
 import { LandingMetrics } from "./landing-metrics";
-import { DEVELOPER_MODE } from "@/lib/developer-mode";
+import { DEMO_MODE, DEVELOPER_MODE } from "@/lib/developer-mode";
 import { LandingNav } from "./landing-nav";
 import { attachLandingMotion } from "@/lib/landing-motion";
 import { LandingOrb } from "./landing-orb";
+/** A public demo takes no new companies, so its buttons lead to the viewer sign-in. */
+const START = DEMO_MODE ? { href: "/admin", label: "Explore the demo" } : { href: "/admin#new", label: "Add your company" };
+
 export function LandingExperience() {
   const page = useRef<HTMLDivElement>(null);
   useEffect(
@@ -50,7 +53,7 @@ export function LandingExperience() {
             <div className="product-hero-actions">
               <span className="mascot-anchor sponsor-anchor">
                 <FennecPeek delay={0.8}/>
-                <Link className="landing-ink-button filled" href="/admin#new">Add your company <ArrowRight size={14}/></Link>
+                <Link className="landing-ink-button filled" href={START.href}>{START.label} <ArrowRight size={14}/></Link>
               </span>
               <a className="landing-ink-button outlined" href="#how-it-works">See how it works <ArrowRight size={13}/></a>
             </div>
@@ -92,7 +95,7 @@ export function LandingExperience() {
                 <li><strong>Change it</strong> A correction withdraws the draft you were about to confirm.</li>
                 <li><strong>Look back</strong> An admin can read every call: what was said, checked and raised.</li>
               </ul>
-              <Link className="landing-ink-button on-dark" href={DEVELOPER_MODE ? "/admin?view=architecture" : "/admin#new"}>{DEVELOPER_MODE ? "See the engine" : "Try it"} <ArrowRight size={14}/></Link>
+              <Link className="landing-ink-button on-dark" href={DEVELOPER_MODE ? "/admin?view=architecture" : START.href}>{DEVELOPER_MODE ? "See the engine" : "Try it"} <ArrowRight size={14}/></Link>
             </div>
             <div className="voice-story-art"><LandingOrb /></div>
           </div>
@@ -117,8 +120,8 @@ export function LandingExperience() {
             <div className="final-actions">
               <span className="mascot-anchor final-cta-anchor">
                 <FennecPeek delay={1.5}/>
-                <Link className="landing-ink-button filled" href="/admin#new">
-                  Add your company <ArrowRight size={14}/>
+                <Link className="landing-ink-button filled" href={START.href}>
+                  {START.label} <ArrowRight size={14}/>
                 </Link>
               </span>
               <Link className="landing-ink-button outlined" href="/admin">
@@ -147,7 +150,7 @@ export function LandingExperience() {
                 <span>fennvox<span>.</span></span>
               </Link>
               <p>Say what is broken. Check the ticket. Get it fixed.</p>
-              <Link className="landing-ink-button on-dark" href="/admin#new">Add your company <ArrowRight size={15}/></Link>
+              <Link className="landing-ink-button on-dark" href={START.href}>{START.label} <ArrowRight size={15}/></Link>
             </div>
             <nav className="footer-link-group" aria-label="This page">
               <h2>This page</h2>
@@ -159,7 +162,7 @@ export function LandingExperience() {
             </nav>
             <nav className="footer-link-group" aria-label="Open">
               <h2>Open</h2>
-              <Link href="/admin#new">Add your company</Link>
+              <Link href={START.href}>{START.label}</Link>
               <Link href="/admin">Admin sign in</Link>
               <Link href="/report">Worker link</Link>
             </nav>
