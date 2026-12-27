@@ -8,6 +8,8 @@ The Button and Badge source originated from the [affectUI repository](https://gi
 
 Existing shadcn-style primitives, Radix Slot and Lucide are listed in [licenses.md](licenses.md). The supplied fennvox logo is retained locally. Footer stack marks reference Devicon v2.17.0 SVGs through jsDelivr; no icon package is installed for them.
 
+The ticket board, machines, settings, sign-in and call page reuse the workspace's own panels, buttons, badges, orb and side sheet.
+
 ## Public design references
 
 | Component | Reference | Local behavior |
@@ -28,4 +30,4 @@ Scroll reveals, dialogs, state transitions, expandable capability panels and ico
 
 ### Landing product images
 
-`frontend/public/illustrations/product-preview.webp`, `screen-board.webp` and `screen-draft.webp` are screenshots of the real ticket board and call page with invented example tickets. They contain no recorded data.
+`frontend/public/illustrations/product-preview.webp`, `screen-board.webp` and `screen-draft.webp` are light illustrations made from an earlier version of the ticket board and call page, with invented example tickets. The current pages are dark. The pictures contain no recorded data.
