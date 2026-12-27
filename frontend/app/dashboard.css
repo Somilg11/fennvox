@@ -752,19 +752,6 @@
 .app-shell .asset-card > svg {
   color: #797988;
 }
-.app-shell .guide {
-  padding: 17px 20px;
-  background: #202023;
-  font-size: 12px;
-  border-color: #38383e;
-}
-.app-shell .guide strong {
-  font-size: 13px;
-}
-.app-shell .guide p {
-  line-height: 1.7;
-  color: #aaaab5;
-}
 .app-shell .history-grid {
   gap: 14px;
   min-height: 480px;

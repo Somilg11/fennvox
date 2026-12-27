@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   ArrowRight,
-  ArrowUpRight,
   AudioLines,
   BookOpen,
   Box,
@@ -63,6 +62,7 @@ import { DEVELOPER_MODE } from "@/lib/developer-mode";
 import { MachineList } from "./machine-list";
 import { CompanySettings, type Company } from "./company-settings";
 import { ShareLinks } from "./share-links";
+import { GuideTour, PLAYGROUND_STEP, type GuideView } from "./guide-tour";
 import { TicketBoard } from "./ticket-board";
 export type Admin = { name: string; company: Company };
 type View =
@@ -218,7 +218,12 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
   const [assetSearch, setAssetSearch] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const [confirming, setConfirming] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
+  const [guideStep, setGuideStep] = useState<number | null>(null);
+  // The guide moves through the pages without filling the Back button with its steps.
+  const showGuideView = useCallback((next: GuideView) => {
+    showView(next);
+    window.history.replaceState(null, "", `/admin?view=${next}`);
+  }, []);
   const transcriptEnd = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLInputElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -416,6 +421,7 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
           </div>
         </div>
       </aside>
+      {guideStep !== null && <GuideTour start={guideStep} onView={showGuideView} onClose={() => setGuideStep(null)} />}
       <div className="main-shell" inert={navOpen}>
         <header className="topbar" data-in-session={voice.connected}>
           <div>
@@ -428,6 +434,7 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
           </div>
           <div>
             <AgentIsland
+              onReturn={view === "playground" ? undefined : () => setView("playground")}
               state={voice.state}
               connected={voice.connected}
               tools={voice.tools}
@@ -447,47 +454,23 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
             <div className="page-heading-actions">
               <span className="mascot-anchor workspace-guide-anchor">
                 <MascotPeek key={view} {...pagePeek[view]}/>
-              {DEVELOPER_MODE && <Button
+              <Button
                 size="sm"
                 variant="outline"
-                onClick={() => setShowHelp(!showHelp)}
+                onClick={() => setGuideStep(0)}
               >
                 <BookOpen size={14} /> Demo guide
-              </Button>}
+              </Button>
               </span>
             </div>
           </div>
-          {showHelp && (
-            <Card className="guide">
-              <button
-                aria-label="Close guide"
-                onClick={() => setShowHelp(false)}
-              >
-                <X size={16} />
-              </button>
-              <strong>Try a warehouse maintenance call</strong>
-              <Link className="orb-preview-link" href="/playground/orb-preview">
-                Preview all four orb states <ArrowUpRight size={12} />
-              </Link>
-              <p>
-                Use headphones. Start a call and say: “Conveyor 04 is making a
-                grinding noise. This is high urgency.” Interrupt the reply with
-                a correction. Review the draft, then say “confirm ticket” or use
-                the confirmation button.
-              </p>
-              <p>
-                Tickets you confirm here appear on your ticket board. No microphone audio is
-                saved. Reconnect starts a fresh session.
-              </p>
-            </Card>
-          )}
           {issueError && view === "playground" && (
             <div className="notice" role="alert">
               <FennMascot size={33} expression={backendError?"offline":"alert"}/>
               <span>{issueError}</span>
               <button
-                aria-label="Show setup guide"
-                onClick={() => setShowHelp(true)}
+                aria-label="Show the call guide"
+                onClick={() => setGuideStep(PLAYGROUND_STEP)}
               >
                 View guide <ArrowRight size={12} />
               </button>
@@ -618,7 +601,7 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
                         <div className="conversation-empty">
                           <FennMascot size={78} expression={backendError?"offline":!health?"loading":!health.ready?"offline":voice.connected?"working":"welcome"}/>
                           <h3>{backendError ? "Engine offline" : voice.connected ? "You're connected. Say hello." : "Start a conversation"}</h3>
-                          <p>{backendError ? "Reconnect the local engine, then start a session." : voice.connected ? "Speak or send a message below. The transcript and agent activity will appear here in real time." : "Choose voice or text mode to try your selected agent. Nothing is sent until you start a session."}</p>
+                          <p>{backendError ? "Reconnect the local engine, then start a session." : voice.connected ? "Speak or send a message below. The transcript and agent activity will appear here in real time." : "Choose voice or text mode to talk to the helper. Nothing is sent until you start a session."}</p>
                           <div className="conversation-suggestions">
                             <small>TRY A PROMPT</small>
                             {starterPrompts.map(prompt => (
@@ -851,7 +834,6 @@ export function Workspace({ admin, onSignOut, onCompany }: { admin: Admin; onSig
                             key={asset.asset_id}
                             className="asset-card"
                             onClick={() => {
-                              setShowHelp(true);
                               setText(`I need help with ${asset.name}.`);
                             }}
                           >

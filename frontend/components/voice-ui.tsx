@@ -87,15 +87,18 @@ const PHASES: Record<string, string> = {
   error: "Ready to retry",
   idle: "Ready for a conversation",
 };
+/** Follows a running playground call onto every page. Without a call there is nothing to show. */
 export function AgentIsland({
   state,
   connected,
   tools,
   onStop,
+  onReturn,
 }: {
   state: string;
   connected: boolean;
   tools: ToolEvent[];
+  onReturn?: () => void;
   onStop: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -121,6 +124,7 @@ export function AgentIsland({
       document.removeEventListener("keydown", key);
     };
   }, [open]);
+  if (!connected && state !== "connecting") return null;
   return (
     <div className={`agent-island ${open ? "is-expanded" : ""}`} ref={root}>
       <button
@@ -142,7 +146,7 @@ export function AgentIsland({
       </button>
       <div id={id} className="island-drawer" hidden={!open}>
         <div className="island-drawer-heading">
-          <span>Current session</span>
+          <span>Call in progress</span>
           <span className={`dot ${connected ? "green" : ""}`} />
         </div>
         <ol>
@@ -158,8 +162,9 @@ export function AgentIsland({
             ))}
         </ol>
         {!tools.length && (
-          <p>Tool results appear here as the conversation progresses.</p>
+          <p>Machine lookups and tickets from this call show here.</p>
         )}
+        {onReturn && <Button variant="outline" className="w-full" onClick={() => { setOpen(false); onReturn(); }}>Back to the call</Button>}
         {connected && (
           <Button variant="destructive" className="w-full" onClick={onStop}>
             <Square size={13} /> End this call

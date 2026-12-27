@@ -141,6 +141,6 @@
 .final-mascot-art img{width:min(100%,510px);height:auto;max-height:310px;object-fit:contain}
 .final-cta-anchor .mascot-perch{right:0;bottom:calc(100% - 3px);height:29px;width:50px}
 .final-cta-anchor .mascot-perch img{width:50px;max-height:29px}
-@media(max-width:760px){.product-final{grid-template-columns:1fr;gap:16px;padding-block:26px}.final-mascot-art{justify-content:center}.final-mascot-art img{width:min(100%,380px);max-height:245px}.app-shell .workspace-guide-anchor{display:none}}
+@media(max-width:760px){.product-final{grid-template-columns:1fr;gap:16px;padding-block:26px}.final-mascot-art{justify-content:center}.final-mascot-art img{width:min(100%,380px);max-height:245px}.app-shell .workspace-guide-anchor .mascot-perch{display:none}}
 @media(max-width:480px){.product-hero-actions{gap:11px}.product-hero-actions > a:last-child{flex-basis:auto;margin:0}.final-mascot-art img{max-height:210px}}
 @media(prefers-reduced-motion:reduce){.mascot-perch-motion{animation:none!important;opacity:1;transform:none!important}}
