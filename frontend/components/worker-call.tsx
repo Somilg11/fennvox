@@ -1,7 +1,10 @@
 "use client";
-import Link from "next/link";
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Phone, PhoneOff } from "lucide-react";
+import { ArrowRight, AudioLines, Check, ClipboardList, MessageSquare, Mic, Phone, PhoneOff, Radio, Send, Ticket } from "lucide-react";
+import { Button } from "@/components/ui/affect-button";
+import { Badge } from "@/components/ui/badge";
+import { FennMascot } from "@/components/ui/fenn-mascot";
 import { VoiceOrb } from "@/components/ui/voice-orb";
 import { CALL_TEXT } from "@/lib/call-text";
 import { audioLevel, engineOrbState } from "@/lib/orb-geometry.mjs";
@@ -48,7 +51,10 @@ function savedCaller(): Caller {
 export function WorkerCall({ company }: { company: string }) {
   const voice = useVoice();
   const [health, setHealth] = useState<Health | null>(null);
-  const [companyName, setCompanyName] = useState<string | null>(null);
+  const [page, setPage] = useState<{ name: string; phone: string | null; board_link: string } | null>(null);
+  const [tab, setTab] = useState<"orb" | "text">("orb");
+  const [message, setMessage] = useState("");
+  const log = useRef<HTMLDivElement>(null);
   const [badLink, setBadLink] = useState(false);
   const [caller, setCaller] = useState<Caller>({ name: "", phone: "" });
   const [invalid, setInvalid] = useState(false);
@@ -68,10 +74,10 @@ export function WorkerCall({ company }: { company: string }) {
       })
       // Starting a call checks again and explains the problem.
       .catch(() => {});
-    api<{ name: string }>(`companies/${encodeURIComponent(company)}`)
+    api<NonNullable<typeof page>>(`links/call/${encodeURIComponent(company)}`)
       .then((value) => {
         if (!active) return;
-        setCompanyName(value.name);
+        setPage(value);
         setCaller(savedCaller());
         // Lets the installed app and a bare /report address find the way back.
         localStorage.setItem("fennvox-company", company);
@@ -91,6 +97,9 @@ export function WorkerCall({ company }: { company: string }) {
     };
   }, [voice.connected]);
   useAwake(voice.connected);
+  useEffect(() => {
+    log.current?.scrollTo({ top: log.current.scrollHeight });
+  }, [voice.transcript, tab]);
   const samples = useRef(new Uint8Array(128));
   const phase = engineOrbState(voice.state, voice.connected);
   const sampleLevel = useCallback(() => {
@@ -104,7 +113,7 @@ export function WorkerCall({ company }: { company: string }) {
   const language = (voice.language || health?.language || "en-IN") as VoiceLanguage;
   const text = CALL_TEXT[language];
   const inCall = voice.connected || voice.state === "connecting";
-  const lines = voice.transcript.slice(-3);
+  const last = voice.transcript.at(-1);
   const draft = voice.ticket ? null : voice.draft;
   const sending = draft !== null && confirmed === draft.id && !voice.problem;
   const outcome = inCall ? null : voice.ticket ? "sent" : draft ? "not-sent" : null;
@@ -121,109 +130,159 @@ export function WorkerCall({ company }: { company: string }) {
     setConfirmed(null);
     void voice.start(company, caller);
   };
-  const board = `/board/${company}`;
   if (badLink)
     return (
-      <div className="floor call-page" lang={text.lang}>
+      <div className="floor" lang={text.lang}>
         <FloorHeader />
-        <main className="call-main"><p className="call-notice" role="alert">{text.badLink}</p></main>
+        <main className="desk-empty desk-center" role="alert">
+          <FennMascot size={84} expression="no-results" />
+          <strong>{text.badLink}</strong>
+        </main>
       </div>
     );
+  const status = voice.connected ? clock(seconds) : inCall ? text.states.connecting : page?.name;
   return (
-    <div className="floor call-page" lang={text.lang}>
-      <FloorHeader link={{ href: board, label: text.board }} />
+    <div className="floor" lang={text.lang}>
+      <FloorHeader link={page ? { href: `/board/${page.board_link}`, label: text.board, icon: <ClipboardList size={15} /> } : undefined} />
       <main className="call-main" data-in-call={inCall}>
-        {!inCall && (
-          <>
-            {outcome === "sent" ? (
-              <section className="call-result" role="status">
-                <span className="call-tick"><Check size={34} strokeWidth={3} /></span>
-                <h1>{text.sent}</h1>
-                <p>{voice.ticket}. {text.sentHint}</p>
-              </section>
-            ) : (
-              <section className="call-intro">
-                {companyName && <p className="call-company" lang="en">{companyName}</p>}
-                <h1>{introduced ? text.title : text.who}</h1>
-                <p>{introduced ? text.hint : text.why}</p>
-                {introduced && <p className="call-example">{text.example}</p>}
-              </section>
-            )}
-            {outcome === "not-sent" && !voice.problem && <p className="call-notice" role="status">{text.notSent}</p>}
-          </>
-        )}
-        {inCall && (
-          <section className="call-live">
-            <VoiceOrb state={phase} sampleLevel={sampleLevel} size={210} dots={520} accent="#c8702f" label="" />
-            <p className="call-state" role="status">{text.states[voice.state] ?? text.states.listening}</p>
-            <div className="call-lines" role="log" aria-label={text.helper}>
-              {lines.map((line) => (
-                <p key={`${line.at}-${line.role}`} data-role={line.role}>
-                  <strong>{line.role === "user" ? text.you : text.helper}</strong> {line.text}
-                </p>
+        <section className="desk-panel call-card">
+          <header className="desk-panel-head">
+            <div><h2><Radio size={16} /> {text.helper}</h2></div>
+            {status && <Badge tone={voice.connected ? "success" : "neutral"} dot live={voice.connected}>{status}</Badge>}
+          </header>
+          {!introduced ? (
+            <form
+              className="call-who"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                introduce();
+              }}
+            >
+              <FennMascot size={84} expression="welcome" />
+              <h1>{text.who}</h1>
+              <p>{text.why}</p>
+              <div className="desk-fields">
+                <label>{text.name}
+                  <input name="name" autoComplete="name" maxLength={60} value={caller.name} onChange={(event) => setCaller({ ...caller, name: event.target.value })} />
+                </label>
+                <label>{text.phone}
+                  <input name="tel" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={caller.phone} onChange={(event) => setCaller({ ...caller, phone: event.target.value })} />
+                </label>
+                {invalid && <p className="desk-notice" role="alert">{text.problems.caller}</p>}
+                <Button type="submit" size="lg" className="call-next" iconRight={<ArrowRight size={18} />}>{text.next}</Button>
+              </div>
+            </form>
+          ) : (
+            <>
+            <div className="call-tabs" role="tablist" aria-label={text.helper}>
+              {([["orb", text.orbTab, AudioLines], ["text", text.textTab, MessageSquare]] as const).map(([id, label, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`call-tab-${id}`}
+                  aria-selected={tab === id}
+                  aria-controls="call-panel"
+                  tabIndex={tab === id ? 0 : -1}
+                  onClick={() => setTab(id)}
+                  onKeyDown={(event) => {
+                    if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+                    const next = id === "orb" ? "text" : "orb";
+                    setTab(next);
+                    document.getElementById(`call-tab-${next}`)?.focus();
+                  }}
+                >
+                  <Icon size={16} /> {label}
+                </button>
               ))}
             </div>
-            {draft && (
+            <div className="call-stage" id="call-panel" role="tabpanel" aria-labelledby={`call-tab-${tab}`}>
+              {tab === "text" ? (
+                <>
+                  {inCall && <p className="call-state" role="status">{text.states[voice.state] ?? text.states.listening}</p>}
+                  <div className="call-lines" role="log" aria-label={text.textTab} ref={log} tabIndex={0}>
+                    {!voice.transcript.length && <p className="call-example">{inCall ? text.textEmpty : text.hint}</p>}
+                    {voice.transcript.map((line, index) => (
+                      <div key={`${line.at}-${index}`} data-role={line.role}>
+                        <span aria-hidden="true">{line.role === "user" ? <Mic size={14} /> : <Image src="/brand/fennvox-mark.png" unoptimized alt="" width={22} height={22} />}</span>
+                        <p><strong>{line.role === "user" ? text.you : text.helper}</strong>{line.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                  {voice.connected && (
+                    <form className="call-type" onSubmit={(event) => {
+                      event.preventDefault();
+                      if (!message.trim()) return;
+                      voice.text(message.trim());
+                      setMessage("");
+                    }}>
+                      <input aria-label={text.type} placeholder={text.type} maxLength={1000} value={message} onChange={(event) => setMessage(event.target.value)} />
+                      <Button type="submit" aria-label={text.send} disabled={!message.trim()} icon={<Send size={17} />} />
+                    </form>
+                  )}
+                </>
+              ) : outcome === "sent" ? (
+                <div className="call-result" role="status">
+                  <FennMascot size={96} expression="success" />
+                  <h1>{text.sent}</h1>
+                  <p><code>{voice.ticket}</code> {text.sentHint}</p>
+                </div>
+              ) : (
+                <>
+                  <VoiceOrb state={phase} sampleLevel={sampleLevel} size={228} dots={520} label="" />
+                  {inCall ? (
+                    <>
+                      <p className="call-state" role="status">{text.states[voice.state] ?? text.states.listening}</p>
+                      {last && !draft && <p className="call-caption">{last.role === "user" ? `“${last.text}”` : last.text}</p>}
+                    </>
+                  ) : (
+                    <div className="call-intro">
+                      <h1>{text.title}</h1>
+                      <p>{text.hint}</p>
+                      <p className="call-example">{text.example}</p>
+                    </div>
+                  )}
+                </>
+              )}
+              {inCall && draft && (
               <div className="call-draft">
-                <h2>{text.check}</h2>
-                <p><strong>{draft.asset_id}</strong> · {text.urgency[draft.reported_urgency] ?? draft.reported_urgency}</p>
-                <p>{draft.issue}</p>
-                <button
-                  type="button"
-                  className="ink-button filled"
-                  disabled={sending}
+                <span className="desk-tile" data-urgency={draft.reported_urgency}><Ticket size={18} /></span>
+                <div><h2>{text.check}</h2><p><code>{draft.asset_id}</code> · {text.urgency[draft.reported_urgency] ?? draft.reported_urgency}</p></div>
+                <p className="desk-issue">{draft.issue}</p>
+                <Button
+                  size="lg"
+                  loading={sending}
+                  icon={<Check size={18} />}
                   onClick={() => {
                     setConfirmed(draft.id);
                     voice.confirm();
                   }}
                 >
-                  <Check size={20} /> {sending ? text.sending : text.yes}
-                </button>
+                  {sending ? text.sending : text.yes}
+                </Button>
               </div>
             )}
-            {voice.ticket && <p className="call-sent" role="status"><Check size={18} strokeWidth={3} /> {text.sent}: {voice.ticket}</p>}
-          </section>
-        )}
-        {invalid && !inCall && <p className="call-notice" role="alert">{text.problems.caller}</p>}
-        {voice.problem && <p className="call-notice" role="alert">{text.problems[voice.problem]}</p>}
-        <form
-          className="call-actions"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (inCall) voice.end();
-            else if (introduced) start();
-            else introduce();
-          }}
-        >
-          {!introduced && (
-            <div className="call-caller">
-              <label>{text.name}
-                <input name="name" autoComplete="name" maxLength={60} value={caller.name} onChange={(event) => setCaller({ ...caller, name: event.target.value })} />
-              </label>
-              <label>{text.phone}
-                <input name="tel" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={caller.phone} onChange={(event) => setCaller({ ...caller, phone: event.target.value })} />
-              </label>
+              {voice.ticket && (inCall || tab === "text") && <p className="call-sent" role="status"><Check size={18} strokeWidth={3} /> {text.sent}: {voice.ticket}</p>}
+              {outcome === "not-sent" && !voice.problem && <p className="desk-notice" role="status">{text.notSent}</p>}
+              {voice.problem && <p className="desk-notice" role="alert"><FennMascot size={34} expression="alert" />{text.problems[voice.problem]}</p>}
+              {inCall ? (
+                <Button size="lg" variant="destructive" className="call-button" icon={<PhoneOff size={22} />} onClick={voice.end}>{text.end}</Button>
+              ) : (
+                <Button size="lg" className="call-button" icon={<Phone size={22} />} onClick={start}>{outcome === "sent" ? text.again : text.start}</Button>
+              )}
+              {!inCall && (
+                <p className="call-as">
+                  {caller.name}, {caller.phone}
+                  <button type="button" onClick={() => setIntroduced(false)}>{text.change}</button>
+                </p>
+              )}
+              {!inCall && page?.phone && <a className="call-phone" href={`tel:${page.phone}`}><Phone size={15} /> {text.orCall} {page.phone}</a>}
             </div>
-          )}
-          {!introduced && <button type="submit" className="ink-button filled call-next">{text.next}</button>}
-          {introduced && <button
-            type="submit"
-            className="call-button"
-            data-action={inCall ? "end" : "start"}
-          >
-            {inCall ? <PhoneOff size={28} /> : <Phone size={28} />}
-            <span>{inCall ? text.end : outcome === "sent" ? text.again : text.start}</span>
-            {voice.connected && <time>{clock(seconds)}</time>}
-          </button>}
-          {introduced && !inCall && (
-            <p className="call-as">
-              {caller.name}, {caller.phone}
-              <button type="button" onClick={() => setIntroduced(false)}>{text.change}</button>
-            </p>
+            </>
           )}
           {!inCall && languages.length > 1 && (
-            <div className="floor-switch" role="group" aria-label="Language">
+            <div className="call-language" role="group" aria-label="Language">
               {languages.map((item) => (
                 <button
                   key={item.value}
@@ -240,8 +299,7 @@ export function WorkerCall({ company }: { company: string }) {
               ))}
             </div>
           )}
-          {outcome === "sent" && <Link className="call-board-link" href={board}>{text.board}</Link>}
-        </form>
+        </section>
       </main>
     </div>
   );

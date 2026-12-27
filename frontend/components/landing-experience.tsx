@@ -13,6 +13,8 @@ import { LandingTrust } from "./landing-trust";
 import { LandingUseCases } from "./landing-use-cases";
 import { EditorialBackdrop, FennecPeek } from "./editorial-art";
 import { LandingFeatures } from "./landing-features";
+import { LandingMetrics } from "./landing-metrics";
+import { DEVELOPER_MODE } from "@/lib/developer-mode";
 import { LandingNav } from "./landing-nav";
 import { attachLandingMotion } from "@/lib/landing-motion";
 import { LandingOrb } from "./landing-orb";
@@ -74,7 +76,7 @@ export function LandingExperience() {
               </h2>
             </div>
             <p>
-              The worker talks on a phone. The ticket lands on a board the whole floor can see. This picture shows the real pages with example tickets.
+              The worker talks on a phone. The ticket lands on a board the whole floor can see. This picture is a light illustration with example tickets.
             </p>
           </header>
         </section>
@@ -90,12 +92,13 @@ export function LandingExperience() {
                 <li><strong>Change it</strong> A correction withdraws the draft you were about to confirm.</li>
                 <li><strong>Look back</strong> An admin can read every call: what was said, checked and raised.</li>
               </ul>
-              <Link className="landing-ink-button on-dark" href="/admin#new">Try it <ArrowRight size={14}/></Link>
+              <Link className="landing-ink-button on-dark" href={DEVELOPER_MODE ? "/admin?view=architecture" : "/admin#new"}>{DEVELOPER_MODE ? "See the engine" : "Try it"} <ArrowRight size={14}/></Link>
             </div>
             <div className="voice-story-art"><LandingOrb /></div>
           </div>
         </section>
         <LandingFeatures />
+        {DEVELOPER_MODE && <LandingMetrics />}
         <LandingTrust />
         <LandingQuestions />
         <section className="product-container product-final" data-reveal>
@@ -160,6 +163,15 @@ export function LandingExperience() {
               <Link href="/admin">Admin sign in</Link>
               <Link href="/report">Worker link</Link>
             </nav>
+            {DEVELOPER_MODE && (
+              <nav className="footer-link-group" aria-label="Developer">
+                <h2>Developer</h2>
+                <Link href="/admin?view=playground">Voice playground</Link>
+                <Link href="/admin?view=assets">Agent assets</Link>
+                <Link href="/admin?view=analytics">Analytics</Link>
+                <Link href="/admin?view=architecture">Engine architecture</Link>
+              </nav>
+            )}
             <nav className="footer-link-group" aria-label="Project">
               <h2>Project</h2>
               <a href="https://github.com/Somilg11/fennvox" target="_blank" rel="noopener noreferrer">Source code</a>

@@ -13,6 +13,12 @@ type CallText = {
   next: string;
   change: string;
   badLink: string;
+  orbTab: string;
+  textTab: string;
+  textEmpty: string;
+  type: string;
+  send: string;
+  orCall: string;
   start: string;
   end: string;
   states: Record<string, string>;
@@ -34,7 +40,7 @@ export const CALL_TEXT: Record<VoiceLanguage, CallText> = {
   "en-IN": {
     lang: "en",
     title: "What is broken?",
-    hint: "Press the button and talk. Say the machine, the problem and how urgent it is.",
+    hint: "Press the button and talk. Say the machine, the problem and how urgent it is. Or ask how to use a machine.",
     example: "“CV-04 is making a grinding noise. High urgency.”",
     name: "Your name",
     phone: "Your phone number",
@@ -42,6 +48,12 @@ export const CALL_TEXT: Record<VoiceLanguage, CallText> = {
     who: "Who is calling?",
     next: "Continue",
     change: "Change",
+    orbTab: "Voice",
+    textTab: "Text",
+    textEmpty: "Speak or type. The words appear here.",
+    type: "Too noisy? Type here",
+    send: "Send",
+    orCall: "Or call",
     badLink: "This link does not work. Ask your supervisor for the right one.",
     start: "Start call",
     end: "End call",
@@ -82,7 +94,7 @@ export const CALL_TEXT: Record<VoiceLanguage, CallText> = {
   "hi-IN": {
     lang: "hi",
     title: "क्या खराब है?",
-    hint: "बटन दबाइए और बोलिए। मशीन, समस्या और कितना ज़रूरी है, यह बताइए।",
+    hint: "बटन दबाइए और बोलिए। मशीन, समस्या और कितना ज़रूरी है, यह बताइए। या पूछिए कि मशीन कैसे चलानी है।",
     example: "“CV-04 से घिसने की आवाज़ आ रही है। प्राथमिकता high है।”",
     name: "आपका नाम",
     phone: "आपका फ़ोन नंबर",
@@ -90,6 +102,12 @@ export const CALL_TEXT: Record<VoiceLanguage, CallText> = {
     who: "कौन बोल रहा है?",
     next: "आगे बढ़ें",
     change: "बदलें",
+    orbTab: "आवाज़",
+    textTab: "टेक्स्ट",
+    textEmpty: "बोलिए या लिखिए। बातचीत यहाँ दिखेगी।",
+    type: "शोर है? यहाँ लिखिए",
+    send: "भेजें",
+    orCall: "या फ़ोन कीजिए",
     badLink: "यह लिंक सही नहीं है। अपने सुपरवाइज़र से सही लिंक लीजिए।",
     start: "कॉल शुरू करें",
     end: "कॉल बंद करें",
@@ -130,7 +148,7 @@ export const CALL_TEXT: Record<VoiceLanguage, CallText> = {
   hinglish: {
     lang: "hi-Latn",
     title: "Kya kharab hai?",
-    hint: "Button dabaiye aur boliye. Machine, problem aur kitna urgent hai, yeh bataiye.",
+    hint: "Button dabaiye aur boliye. Machine, problem aur kitna urgent hai, yeh bataiye. Ya poochhiye ki machine kaise chalani hai.",
     example: "“CV-04 se grinding noise aa rahi hai. Urgency high hai.”",
     name: "Aapka naam",
     phone: "Aapka phone number",
@@ -138,6 +156,12 @@ export const CALL_TEXT: Record<VoiceLanguage, CallText> = {
     who: "Kaun bol raha hai?",
     next: "Aage badhein",
     change: "Badlein",
+    orbTab: "Voice",
+    textTab: "Text",
+    textEmpty: "Boliye ya likhiye. Baatcheet yahan dikhegi.",
+    type: "Shor hai? Yahan likhiye",
+    send: "Bhejein",
+    orCall: "Ya phone kijiye",
     badLink: "Yeh link sahi nahi hai. Apne supervisor se sahi link lijiye.",
     start: "Call shuru karein",
     end: "Call band karein",

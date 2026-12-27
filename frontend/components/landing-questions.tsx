@@ -24,7 +24,7 @@ const questions = [
   },
   {
     question: "Does it know my machines?",
-    answer: "Yes, once an admin adds them. A new company starts with four example machines, so you can try a call straight away and replace them later.",
+    answer: "Yes, once an admin adds them, one by one or from an Excel or CSV list. Give the model and a few notes, and Groq drafts what the machine does, what usually breaks and how to use it. The admin checks the steps first. After that a worker can ask things like how to set the timer and get an answer, with no ticket.",
   },
   {
     question: "What do I need to run it?",

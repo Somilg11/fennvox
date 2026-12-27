@@ -16,6 +16,15 @@ export type Transcript = {
   response_id?: number;
 };
 export type Caller = { name: string; phone: string };
+/** Only the developer playground uses these; a worker call has neither. */
+export type SessionOptions = { typed?: boolean; agent?: string };
+export type ToolEvent = {
+  call_id?: string;
+  name: string;
+  status: string;
+  arguments?: Record<string, unknown>;
+  result?: Record<string, unknown>;
+};
 export type Draft = {
   id: string;
   asset_id: string;
@@ -29,6 +38,17 @@ export type Health = {
   languages?: string[];
   speech_backend?: "sarvam" | "local";
 };
+/** What the engine reports about itself in developer mode. */
+export type EngineHealth = Health & {
+  models_ready: boolean;
+  provider_ready: boolean;
+  model_error: string | null;
+  provider: string;
+  model: string;
+  silence_ms: number;
+  stt_model?: string;
+  tts_model?: string;
+};
 export async function api<T>(path: string, options?: ApiOptions): Promise<T> {
   return request(path, options) as Promise<T>;
 }
@@ -41,6 +61,13 @@ export function useVoice() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [ticket, setTicket] = useState<string | null>(null);
   const [problem, setProblem] = useState<CallProblem | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [typed, setTyped] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [tools, setTools] = useState<ToolEvent[]>([]);
+  const [latency, setLatency] = useState<number | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [turnMetrics, setTurnMetrics] = useState<{ stt_ms?: number; llm_ms?: number; tts_ms?: number; outcome?: string } | null>(null);
   const socket = useRef<WebSocket | null>(null);
   const context = useRef<AudioContext | null>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -63,6 +90,18 @@ export function useVoice() {
     clearScheduledPlayback(sources.current, timers.current);
     nextTime.current = 0;
   }, []);
+  /** Clears what the last session left on screen; its record stays in the history. */
+  const reset = useCallback(() => {
+    setProblem(null);
+    setError(null);
+    setTranscript([]);
+    setTools([]);
+    setDraft(null);
+    setTicket(null);
+    setLatency(null);
+    setSessionId(null);
+    setTurnMetrics(null);
+  }, []);
   const cleanup = useCallback(() => {
     if (heartbeat.current) clearInterval(heartbeat.current);
     heartbeat.current = null;
@@ -75,6 +114,7 @@ export function useVoice() {
     context.current = null;
     analyser.current = outputAnalyser.current = null;
     setConnected(false);
+    setMuted(false);
     setState("idle");
   }, [clearPlayback]);
   const end = useCallback(() => {
@@ -93,16 +133,14 @@ export function useVoice() {
     },
     [cleanup],
   );
-  const start = useCallback(async (company: string, caller: Caller) => {
+  const start = useCallback(async (company: string, caller: Caller, options: SessionOptions = {}) => {
     if (starting.current || socket.current) return;
     starting.current = true;
     const generation = ++attempt.current;
     const active = () => generation === attempt.current;
-    setProblem(null);
+    reset();
+    setTyped(Boolean(options.typed));
     setState("connecting");
-    setTranscript([]);
-    setDraft(null);
-    setTicket(null);
     epoch.current = 0;
     lastEvent.current = 0;
     startedEpoch.current = -1;
@@ -123,7 +161,10 @@ export function useVoice() {
       output.fftSize = 256;
       output.connect(audio.destination);
       outputAnalyser.current = output;
-      if (!navigator.mediaDevices?.getUserMedia)
+      let processor: AudioWorkletNode | null = null;
+      // A typed session still plays the replies, but never asks for a microphone.
+      if (!options.typed) {
+        if (!navigator.mediaDevices?.getUserMedia)
           throw new DOMException("Insecure context", "SecurityError");
         const media = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
         if (!active()) { media.getTracks().forEach((track) => track.stop()); return; }
@@ -143,14 +184,15 @@ export function useVoice() {
         meter.fftSize = 256;
         analyser.current = meter;
         microphone.connect(meter);
-        const processor = new AudioWorkletNode(audio, "fennvox-pcm");
+        processor = new AudioWorkletNode(audio, "fennvox-pcm");
         worklet.current = processor;
         microphone.connect(processor);
         const silent = audio.createGain();
         silent.gain.value = 0;
         processor.connect(silent);
         silent.connect(audio.destination);
-      const ws = new WebSocket(voiceSocketUrl(window.location.origin, requestedLanguage, company));
+      }
+      const ws = new WebSocket(voiceSocketUrl(window.location.origin, requestedLanguage, company, options.agent));
       socket.current = ws;
       // Sent as a message, not in the address, so it never reaches a server log.
       ws.onopen = () => ws.send(JSON.stringify({ type: "hello", ...caller }));
@@ -162,7 +204,7 @@ export function useVoice() {
           ws.close();
         }
       }, 10000);
-      processor.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
+      if (processor) processor.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
         if (!ready || ws.readyState !== WebSocket.OPEN) return;
         if (ws.bufferedAmount > 32768) {
           end();
@@ -182,6 +224,7 @@ export function useVoice() {
           clearTimeout(connectTimeout);
           heartbeat.current = setInterval(() => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" })); }, 10000);
           setConnected(true);
+          setSessionId(message.session_id);
         }
         if (message.type === "clear") {
           epoch.current = message.response_id;
@@ -204,13 +247,28 @@ export function useVoice() {
               at: new Date().toISOString(),
             },
           ]);
+        if (message.type === "tool")
+          setTools((previous) => {
+            const known = message.call_id && previous.some((tool) => tool.call_id === message.call_id);
+            return known
+              ? previous.map((tool) => (tool.call_id === message.call_id ? { ...tool, ...message } : tool))
+              : [...previous.slice(-29), message];
+          });
+        if (message.type === "turn_metrics") setTurnMetrics(message);
+        if (message.type === "latency") setLatency(message.milliseconds);
         if (message.type === "draft") {
           setDraft(message.draft);
           setTicket(null);
         }
         if (message.type === "ticket") setTicket(message.ticket.id);
-        if (message.type === "transcript" && message.role === "user") setProblem(null);
-        if (message.type === "error") setProblem(callProblem(message.code));
+        if (message.type === "transcript" && message.role === "user") {
+          setProblem(null);
+          setError(null);
+        }
+        if (message.type === "error") {
+          setProblem(callProblem(message.code));
+          setError(message.message);
+        }
         if (
           message.type === "audio" &&
           acceptResponse(epoch.current, message.response_id)
@@ -276,7 +334,13 @@ export function useVoice() {
     } finally {
       if (active()) starting.current = false;
     }
-  }, [send, clearPlayback, cleanup, end, language]);
+  }, [send, clearPlayback, cleanup, reset, end, language]);
+  const toggleMute = useCallback(() => {
+    stream.current?.getAudioTracks().forEach((track) => {
+      track.enabled = muted;
+    });
+    setMuted(!muted);
+  }, [muted]);
   return {
     state,
     language,
@@ -286,6 +350,16 @@ export function useVoice() {
     draft,
     ticket,
     problem,
+    error,
+    tools,
+    latency,
+    sessionId,
+    turnMetrics,
+    typed,
+    muted,
+    toggleMute,
+    reset,
+    text: (text: string) => send({ type: "text", text }),
     start,
     end,
     analyser,

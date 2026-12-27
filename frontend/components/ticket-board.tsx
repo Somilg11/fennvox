@@ -1,7 +1,10 @@
 "use client";
-import { useState } from "react";
-import { Check, Phone, RotateCcw } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Check, ClipboardList, Clock3, Mic, Phone, RotateCcw, Search, Siren, Wrench } from "lucide-react";
 import { api } from "@/lib/use-voice";
+import { Button } from "./ui/affect-button";
+import { Badge, type BadgeTone } from "./ui/badge";
+import { FloorHeader } from "./floor-header";
 import { FennMascot } from "./ui/fenn-mascot";
 import { useRemote } from "./operations-data";
 
@@ -20,7 +23,7 @@ export type BoardTicket = {
   raised_by: string | null;
   raised_phone?: string | null;
 };
-type Board = { company: string; open: BoardTicket[]; done: BoardTicket[] };
+type Board = { name?: string; phone?: string | null; call_link?: string; open: BoardTicket[]; done: BoardTicket[] };
 const stamp = (value: string) =>
   new Date(value).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 function age(value: string) {
@@ -32,13 +35,30 @@ function age(value: string) {
   return `${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
+const tones: Record<string, BadgeTone> = { critical: "danger", high: "warning", normal: "info", low: "neutral" };
+
 function RaisedBy({ ticket }: { ticket: BoardTicket }) {
   if (!ticket.raised_by) return null;
   return (
-    <p className="ticket-caller">
-      Raised by {ticket.raised_by}
-      {ticket.raised_phone && <a href={`tel:${ticket.raised_phone}`}><Phone size={14} /> {ticket.raised_phone}</a>}
-    </p>
+    <div className="desk-person">
+      <i aria-hidden="true">{ticket.raised_by[0].toUpperCase()}</i>
+      <span><small>Raised by</small>{ticket.raised_by}</span>
+      {ticket.raised_phone && <a href={`tel:${ticket.raised_phone}`}><Phone size={13} /> {ticket.raised_phone}</a>}
+    </div>
+  );
+}
+function Machine({ ticket, children }: { ticket: BoardTicket; children: ReactNode }) {
+  return (
+    <header>
+      <span className="desk-tile" data-urgency={ticket.status === "done" ? "done" : ticket.urgency}>
+        {ticket.status === "done" ? <Check size={17} /> : <Wrench size={17} />}
+      </span>
+      <div>
+        <h4>{ticket.asset_name || ticket.asset_id}</h4>
+        <p><code>{ticket.asset_id}</code>{ticket.location && ` · ${ticket.location}`}</p>
+      </div>
+      {children}
+    </header>
   );
 }
 
@@ -46,7 +66,8 @@ function RaisedBy({ ticket }: { ticket: BoardTicket }) {
  * own board, with phone numbers and buttons. The server decides which of the two it sends. */
 export function TicketBoard({ company }: { company?: string }) {
   const admin = !company;
-  const { data, error, reload, replace } = useRemote<Board>(company ? `companies/${encodeURIComponent(company)}/board` : "board", 5000);
+  const { data, error, reload, replace } = useRemote<Board>(company ? `links/board/${encodeURIComponent(company)}` : "board", 5000);
+  const [query, setQuery] = useState("");
   const [finishing, setFinishing] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -66,92 +87,109 @@ export function TicketBoard({ company }: { company?: string }) {
       setSaving(false);
     }
   }
+  const header = company && (
+    <FloorHeader link={data?.call_link ? { href: `/report/${data.call_link}`, label: "Report a problem", icon: <Mic size={15} /> } : undefined} />
+  );
   if (!data)
     return (
-      <div className="board-empty" role={error ? "alert" : "status"}>
-        <FennMascot size={64} expression={error ? "offline" : "loading"} />
-        <p>{error || "Loading tickets…"}</p>
-        {error && <button type="button" className="ink-button" onClick={reload}>Try again</button>}
-      </div>
+      <>{header}<div className="desk-panel desk-empty" role={error ? "alert" : "status"}>
+        <FennMascot size={72} expression={error ? "offline" : "loading"} />
+        <strong>{error ? "The board is unavailable" : "Loading tickets…"}</strong>
+        {error && <p>{error}</p>}
+        {error && <Button variant="secondary" onClick={reload}>Try again</Button>}
+      </div></>
     );
+  const matches = (ticket: BoardTicket) =>
+    `${ticket.asset_id} ${ticket.asset_name ?? ""} ${ticket.location ?? ""} ${ticket.issue} ${ticket.raised_by ?? ""} ${ticket.id}`
+      .toLowerCase()
+      .includes(query.trim().toLowerCase());
+  const open = data.open.filter(matches);
+  const done = data.done.filter(matches);
+  const urgent = data.open.filter((ticket) => ["critical", "high"].includes(ticket.urgency)).length;
+  const oldest = data.open.map((ticket) => ticket.created).sort()[0];
   return (
-    <>
-      {company && <h1>{data.company}</h1>}
-      {(failure || error) && <p className="board-notice" role="alert">{failure || error}</p>}
-      <div className="board">
-        <section aria-labelledby="board-open">
-          <h2 id="board-open">To fix <span>{data.open.length}</span></h2>
-          {!data.open.length && (
-            <div className="board-empty"><FennMascot size={64} expression="success" /><p>Nothing to fix right now.</p></div>
+    <>{header}<div className="desk">
+      {company && (
+        <div className="desk-title">
+          <div><h1>{data.name}</h1><p>Every open machine problem, and what has been fixed.</p></div>
+          {data.phone ? <a className="floor-link" href={`tel:${data.phone}`}><Phone size={15} /> {data.phone}</a> : <Badge tone="success" dot live>Live</Badge>}
+        </div>
+      )}
+      {(failure || error) && <p className="desk-notice" role="alert"><FennMascot size={34} expression="alert" />{failure || error}</p>}
+      <section className="desk-kpis" aria-label="Board summary">
+        {[
+          { label: "To fix", value: data.open.length, note: "Open tickets", icon: ClipboardList },
+          { label: "Urgent", value: urgent, note: "Critical or high", icon: Siren },
+          { label: "Oldest waiting", value: oldest ? age(oldest).replace(" ago", "") : "None", note: "Since it was raised", icon: Clock3 },
+          { label: "Fixed", value: `${data.done.length}${data.done.length === 50 ? "+" : ""}`, note: "Marked done by an admin", icon: Check },
+        ].map(({ label, value, note, icon: Icon }) => (
+          <article key={label}><span><Icon size={14} />{label}</span><strong>{value}</strong><small>{note}</small></article>
+        ))}
+      </section>
+      <div className="desk-columns">
+        <section className="desk-panel" aria-labelledby="board-open">
+          <header className="desk-panel-head">
+            <div><h2 id="board-open">To fix <span>{open.length}</span></h2><p>Most urgent first, then the longest wait.</p></div>
+            <label className="desk-search"><Search size={14} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a machine or problem…" aria-label="Search tickets" /></label>
+          </header>
+          {!open.length && (
+            <div className="desk-empty">
+              <FennMascot size={72} expression={query ? "no-results" : "success"} />
+              <strong>{query ? "No open ticket matches" : "Nothing to fix right now"}</strong>
+              <p>{query ? "Try the machine ID or a word from the problem." : "New tickets appear here on their own."}</p>
+            </div>
           )}
-          <ul>
-            {data.open.map((ticket) => (
-              <li key={ticket.id} className="ticket" data-urgency={ticket.urgency}>
-                <header>
-                  <strong>{ticket.asset_name || ticket.asset_id}</strong>
-                  <span className="ticket-urgency">{ticket.urgency}</span>
-                </header>
-                <p className="ticket-place">{ticket.asset_id}{ticket.location && ` · ${ticket.location}`}</p>
-                <p className="ticket-issue">{ticket.issue}</p>
+          <ul className="desk-tickets">
+            {open.map((ticket) => (
+              <li key={ticket.id} className="desk-ticket">
+                <Machine ticket={ticket}><Badge tone={tones[ticket.urgency] ?? "neutral"} dot>{ticket.urgency[0].toUpperCase() + ticket.urgency.slice(1)}</Badge></Machine>
+                <p className="desk-issue">{ticket.issue}</p>
                 <RaisedBy ticket={ticket} />
-                <footer>
-                  <span>{ticket.id}</span>
-                  <time dateTime={ticket.created} title={stamp(ticket.created)}>{age(ticket.created)}</time>
-                </footer>
-                {admin && (finishing === ticket.id ? (
+                {admin && finishing === ticket.id && (
                   <form
-                    className="ticket-finish"
+                    className="desk-finish"
                     onSubmit={(event) => {
                       event.preventDefault();
                       void change(ticket, "done");
                     }}
                   >
-                    <label>
-                      What was fixed? <small>Optional. Everyone can read it.</small>
+                    <label>What was fixed? <small>Optional. Everyone can read it.</small>
                       <input autoFocus value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} />
                     </label>
                     <div>
-                      <button type="submit" className="ink-button filled" disabled={saving}><Check size={16} /> {saving ? "Saving…" : "Mark done"}</button>
-                      <button type="button" className="ink-button" onClick={() => setFinishing(null)}>Cancel</button>
+                      <Button type="submit" size="sm" loading={saving} icon={<Check size={14} />}>Mark done</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setFinishing(null)}>Cancel</Button>
                     </div>
                   </form>
-                ) : (
-                  <button type="button" className="ink-button filled ticket-done" onClick={() => { setFinishing(ticket.id); setNote(""); }}>
-                    <Check size={16} /> Mark done
-                  </button>
-                ))}
+                )}
+                <footer>
+                  <span><code>{ticket.id}</code> · <time dateTime={ticket.created} title={stamp(ticket.created)}>{age(ticket.created)}</time></span>
+                  {admin && finishing !== ticket.id && (
+                    <Button size="sm" icon={<Check size={14} />} onClick={() => { setFinishing(ticket.id); setNote(""); }}>Mark done</Button>
+                  )}
+                </footer>
               </li>
             ))}
           </ul>
         </section>
-        <section aria-labelledby="board-done">
-          <h2 id="board-done">Done <span>{data.done.length}{data.done.length === 50 && "+"}</span></h2>
-          {!data.done.length && <div className="board-empty"><p>Finished tickets appear here.</p></div>}
-          <ul>
-            {data.done.map((ticket) => (
-              <li key={ticket.id} className="ticket is-done">
-                <header>
-                  <strong>{ticket.asset_name || ticket.asset_id}</strong>
-                  <Check size={20} strokeWidth={3} aria-hidden="true" />
-                </header>
-                <p className="ticket-place">{ticket.asset_id}{ticket.location && ` · ${ticket.location}`}</p>
-                <p className="ticket-issue">{ticket.issue}</p>
+        <section className="desk-panel" aria-labelledby="board-done">
+          <header className="desk-panel-head"><div><h2 id="board-done">Done <span>{done.length}</span></h2><p>The latest 50 repairs.</p></div></header>
+          {!done.length && <div className="desk-empty"><FennMascot size={56} expression="ready" /><p>{query ? "No finished ticket matches." : "Finished tickets appear here."}</p></div>}
+          <ul className="desk-done">
+            {done.map((ticket) => (
+              <li key={ticket.id} className="desk-ticket is-done">
+                <Machine ticket={ticket}>
+                  {admin && <Button size="sm" variant="ghost" aria-label={`Reopen ${ticket.id}`} disabled={saving} icon={<RotateCcw size={14} />} onClick={() => void change(ticket, "reopen")}>Reopen</Button>}
+                </Machine>
+                <p className="desk-issue">{ticket.issue}</p>
+                {ticket.done_note && <p className="desk-note">{ticket.done_note}</p>}
                 <RaisedBy ticket={ticket} />
-                {ticket.done_note && <p className="ticket-note">{ticket.done_note}</p>}
-                <footer>
-                  <span>{ticket.id}</span>
-                  <span>{ticket.done_by}, {ticket.done_at && stamp(ticket.done_at)}</span>
-                </footer>
-                {admin && (
-                  <button type="button" className="ticket-reopen" disabled={saving} onClick={() => void change(ticket, "reopen")}>
-                    <RotateCcw size={14} /> Reopen
-                  </button>
-                )}
+                <footer><span>Fixed by {ticket.done_by}, {ticket.done_at && stamp(ticket.done_at)}</span></footer>
               </li>
             ))}
           </ul>
         </section>
       </div>
-    </>
+    </div></>
   );
 }

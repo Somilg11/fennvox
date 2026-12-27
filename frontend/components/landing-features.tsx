@@ -25,7 +25,7 @@ export function LandingFeatures() {
         </article>
         <article className="comic-frame frame-check" data-reveal>
           <div className="frame-shape"><div className="frame-paper">
-            <Image className="frame-screen" src="/illustrations/screen-board.webp" width={1088} height={420} sizes="560px" alt="Two example tickets on the board: Conveyor 04, high urgency, and Dock door 02, normal urgency." />
+            <Image className="frame-screen" src="/illustrations/screen-board.webp" width={1088} height={420} sizes="560px" alt="Two example tickets on the board: Forklift 12, critical urgency, and Conveyor 04, high urgency." />
           </div></div>
           <div className="frame-copy">
             <h3>One problem. One ticket.</h3>
