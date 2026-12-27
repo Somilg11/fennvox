@@ -2,9 +2,9 @@
 
 ## Project statement
 
-fennvox is a browser-to-Python conversational voice engine with a synthetic warehouse maintenance workflow. It owns the microphone framing, resampling, WebSocket transport, VAD endpointing, inference scheduling, conversation state, tool validation, playback ordering and interruption behavior. It reuses pretrained Whisper, Silero and Piper models, and external LLM inference through interchangeable providers.
+fennvox is a browser-to-Python conversational voice engine for factory and warehouse maintenance reports. It owns the microphone framing, resampling, WebSocket transport, VAD endpointing, inference scheduling, conversation state, tool validation, playback ordering and interruption behavior. It reuses pretrained Whisper, Silero and Piper models, and external LLM inference through interchangeable providers.
 
-The business outcome is narrow: identify equipment, gather the technician's issue and reported urgency, draft a ticket, obtain explicit confirmation, and commit one durable result. The product is not a general assistant, telephony system, or SaaS platform.
+The business outcome is narrow: identify equipment, gather the technician's issue and reported urgency, draft a ticket, obtain explicit confirmation, and commit one durable result. The product is not a general assistant, and it does not take phone calls yet.
 
 Present verification honestly. Automated tests exercise actual transport handlers, argument guards and SQLite transactions with mocked speech/provider components. No real browser microphone, Piper playback, live-provider task completion or latency benchmark was established in the implementation environment. See verification records before quoting a result.
 
@@ -29,12 +29,15 @@ Do not describe synthetic fixtures as recorded technician conversations. Do not 
 | `backend/fennvox/provider.py` | Streaming OpenAI-compatible adapter, fragmented tool assembly and usage collection |
 | `backend/fennvox/engine.py` | Per-session state, response epochs, turn task, TTS chunking, playback acknowledgments and metrics |
 | `backend/fennvox/tools.py` | Pydantic tool contracts, verified-asset set, confirmation capability and canonical speech |
-| `backend/fennvox/store.py` | Synthetic seed data, persistence and atomic ticket transaction |
+| `backend/fennvox/access.py` | Company passwords, signed admin cookie and sign-in limits |
+| `backend/fennvox/store.py` | Schema, database upgrades, accounts, call events and usage |
+| `backend/fennvox/company.py` | One company's machines, tickets, calls and rules, with the atomic ticket transaction |
 | `frontend/public/pcm-worklet.js` | Continuous causal FIR resampling and PCM framing |
 | `frontend/lib/use-voice.ts` | Permission, audio graph, socket lifecycle, ordered playback and barge-in clearing |
 | `frontend/lib/ordering.mjs` | Epoch comparison and binary packet encoder shared with deterministic tests |
-| `frontend/components/waveform.tsx` | AnalyserNode frequency display, with an idle baseline instead of fake speech |
-| `frontend/app/playground/page.tsx` | Playground, ticket review, tool activity, asset cards, history and analytics |
+| `frontend/components/worker-call.tsx` | Caller details, start and end call, transcript and ticket confirmation |
+| `frontend/components/ticket-board.tsx` | Public board and the admin board |
+| `frontend/components/admin-dashboard.tsx` | Sign-in, company links and the admin views |
 | `backend/tests` | Numeric, state, tool, provider-adapter and in-process WebSocket checks |
 | `frontend/tests` | Actual worklet execution in a sandbox, PCM layout and epoch rejection |
 | `fixtures/manifest.json` | Synthetic utterance labels and expected equipment |
@@ -106,7 +109,7 @@ The system prompt is only behavioral guidance. It is not a security boundary. Th
 
 The server stores an active draft ID per session and marks the draft presented after sending it to the client. A UI confirmation message names that active ID. Alternatively, an exact recognized final utterance matches a small phrase set. Only those user-originated paths set the independent server-side confirmation capability. A replacement draft clears it.
 
-Creation then checks the current session, active draft, presented flag, grant and true literal. A caller cannot confirm another session's draft or create an arbitrary unpresented draft. A bare “yes” is intentionally not sufficient because its referent can be ambiguous. Whole-utterance matching rejects a negated sentence containing the same words.
+Creation then checks the current session, active draft, presented flag, grant and true literal. A caller cannot confirm another session's draft or create an arbitrary unpresented draft. A bare “yes” or “haan” counts only right after the server has read the draft back and asked nothing else since. Whole-utterance matching rejects a negated sentence containing the same words.
 
 Speech recognition can still misrecognize a negative utterance as positive. No text parser can recover information lost by STT. The on-screen review/button is the more explicit confirmation channel. The live test must include negation and corrections.
 
@@ -116,7 +119,7 @@ Draft ID uniqueness handles retries of the same operation. A normalized issue fi
 
 The check and insert occur inside `BEGIN IMMEDIATE`. SQLite serializes competing writers before they inspect the ticket table. The second transaction observes the first committed record and returns it. A check followed by an unlocked insert would permit two sessions to race and create duplicates. Tests cover concurrent sessions with differently phrased issues.
 
-The restrictive one-open-ticket policy is intentional scope. It can reject a second legitimate fault for the same asset. Supporting independent concurrent faults would require ticket status, duplicate categories, escalation policy and a better business definition of a duplicate. Do not claim that hashing solves semantic deduplication generally.
+One open ticket per machine is intentional scope. It can reject a second legitimate fault on the same machine until the first is done. Once an admin finishes the ticket, the machine can be reported again. Do not claim that hashing solves semantic deduplication generally.
 
 If a confirmed create commits and a socket drops before the result arrives, the ticket still exists. Exactly-once network delivery is not promised. The durable record and idempotent retry provide a practical outcome despite at-least-once user retries.
 
@@ -130,9 +133,9 @@ Raw microphone audio is never written. Transcripts and tool data do persist loca
 
 ## Security boundary and resource limits
 
-The default is a local-only laptop service. A loopback peer and exact browser Origin bootstrap an HttpOnly SameSite cookie. WebSocket admission checks the same Origin and cookie plus the active session count. Cross-origin pages cannot bootstrap this credential through the permitted browser flow. Trusted-host checks reduce DNS-rebinding exposure.
+Calls and boards are public by design: a worker needs only the company link. Everything else needs a signed, HTTP-only, SameSite cookie issued for one company after a password check. The backend listens on loopback and the frontend forwards to it, so network position proves nothing and the cookie decides. WebSocket admission checks the exact Origin, the company and the number of active calls.
 
-This is not authentication for a public deployment. A local process has laptop access. Do not expose the API through a public tunnel or assume CORS protects server-to-server callers. An internet service would need account authentication, authorization, TLS, rate limiting, observability and stronger resource isolation.
+Public hosting still needs TLS, per-visitor rate limits and observability. An open call page spends speech credits for whoever has the link.
 
 The system bounds frame size, control size/rate, audio rate, input queue, output window, utterance duration, conversation history, tool steps, provider tokens, call duration and inference worker count. On overload it closes the socket rather than silently dropping audio and corrupting sequence semantics. Errors expose a safe message and exception class, not provider payloads or credentials.
 
@@ -182,12 +185,6 @@ Automated verification covers deterministic engine behavior, static checks and t
 
 ## Sensible next steps
 
-Complete the live acceptance procedure first and preserve actual results. Then improve asset-name normalization, cancelled-turn telemetry, stronger token/character history budgeting, voice-specific sentence segmentation, browser playback tests and accessible focus management. Consider a binary output protocol only after measuring overhead. Introduce process isolation if native inference hangs are observed. Keep billing, public deployment, telephony and multi-tenant product features outside this MVP.
-
-## Current interface
-
-The public homepage reuses the voice orb and four Architecture views. Its engine previews are interactive; separate Analytics, Usage, Session history, Tool activity and Permissions previews use clearly labeled illustrative fixtures. The workspace continues to use actual private API records. Landing fixtures never write to the ledger or policy.
-
-The fixed-sidebar application exposes history, metering, permissions and architecture alongside the live voice workflow. Shared components use compact borderless surfaces, custom dropdowns and bounded scrolling. Dialog dismissal retains the modal through its exit animation, and reduced motion bypasses decorative animation. Footer brand marks use external pinned SVG assets; the application's supplied logo stays local.
+Complete the live acceptance procedure first and preserve actual results. Then improve asset-name normalization, cancelled-turn telemetry, stronger token/character history budgeting, voice-specific sentence segmentation, browser playback tests and accessible focus management. Consider a binary output protocol only after measuring overhead. Introduce process isolation if native inference hangs are observed. Phone numbers for each company and sending tickets to other tools come next.
 
 See `docs/verification.md` for current automated results and `docs/live-check.md` for remaining real-device acceptance.

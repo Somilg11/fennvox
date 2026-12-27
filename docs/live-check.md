@@ -6,9 +6,9 @@ Status: not executed in the implementation environment. Do not mark an item pass
 
 1. Run setup on a laptop with network access. Retain `models/manifest.json` and model cards.
 2. Put an authorized provider key in `.env`. Do not paste it into logs or screenshots.
-3. Start `scripts/dev.sh`. Visit `http://localhost:3000`. Verify health shows models warm and provider configured.
+3. Start `scripts/dev.sh`. Visit `http://localhost:3000/admin#new`, create a company and open its call link. Verify `/api/health` shows `"ready": true`.
 4. Note CPU/RAM, OS, browser version, provider/model, microphone/headphone type, AudioContext sample rate and output-device rate. Start with headphones and a quiet room.
-5. Record the initial ticket count. Use a fresh database only if deleting existing synthetic history is acceptable.
+5. Record the initial ticket count. Use a fresh database only if deleting existing calls and tickets is acceptable.
 
 ## Exercise
 

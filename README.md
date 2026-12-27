@@ -1,33 +1,34 @@
 <div align="center">
   <img src="frontend/public/brand/fennvox-mark.png" alt="Fennvox" width="76" />
   <h1>fennvox.</h1>
-  <p><strong>Spoken reports. Verified action.</strong></p>
-  <p>A multilingual voice-to-action workspace for frontline operations.</p>
+  <p><strong>Machine broken? Just say it.</strong></p>
+  <p>A voice helpdesk for factories and warehouses, in Hindi, English or both.</p>
   <p>Next.js · FastAPI · WebSockets · SQLite · Sarvam AI</p>
 </div>
 
-![Fennvox voice workspace with an illustrative maintenance conversation and approval workflow](frontend/public/illustrations/workspace-preview.webp)
+![A company's ticket board beside the call page on a phone, with example tickets](frontend/public/illustrations/product-preview.webp)
 
 ## Overview
 
-Fennvox helps warehouse and field-service teams report incidents through natural conversations in English, Hindi or Hinglish. Instead of generating a free-form incident summary, the engine resolves equipment against structured records, checks existing maintenance tickets, preserves the reported urgency, and prepares an evidence-backed draft. Creating a ticket requires explicit confirmation.
+A worker opens their company's link on a phone, gives a name and phone number, and presses **Start call**. Fennvox finds the machine, checks whether it already has an open ticket, reads the new ticket back and sends it only after a clear yes. The ticket appears on the company's board, where everyone can follow it and an admin marks it done.
 
-The built-in warehouse agent demonstrates a grounded operations workflow with synthetic equipment. Reusable, human-reviewed agent assets support informational conversations for other business contexts without granting external tool access.
+| Page | Who | Sign-in |
+| --- | --- | --- |
+| `/report/<company>` | Workers: talk to the helpdesk | None |
+| `/board/<company>` | Everyone in the company: open and finished tickets | None |
+| `/admin` | Admins: finish tickets, read calls, manage machines and rules | Company name and password |
+
+Every company has its own two links, machines, tickets, calls and rules. A phone number for each company is planned and will raise tickets on the same board.
 
 ## Features
 
 | Capability | Description |
 | --- | --- |
-| Multilingual voice | English, Hindi and Hinglish input; Sarvam speech recognition and speech synthesis |
-| Responsive conversations | Browser microphone capture, bounded utterances, interruption handling and ordered audio playback |
-| Evidence-backed actions | Typed equipment lookup, existing-ticket checks and validated incident drafts |
-| Human approval | Server-enforced confirmation, tool permissions and duplicate-ticket prevention |
-| Agent assets | Create, review and save business-specific informational contexts through optional Groq authoring |
-| Operations workspace | Incident history, actionable evidence and supervisor handover |
-| Observability | Session transcripts, timing traces, reported model usage and tool outcomes |
-| Inspectable engine | Pipeline topology, state machine, audio protocol and delivery gates |
-
-Landing illustrations and sample analytics are explicitly illustrative. The live workspace displays its own recorded session data.
+| Hindi, English and Hinglish | Sarvam speech recognition and speech synthesis |
+| Natural calls | Workers can interrupt and correct the helper while it speaks |
+| Grounded tickets | Only machines on the company's list, one open ticket per machine |
+| Nothing without a yes | The server refuses a ticket the caller has not confirmed |
+| Known caller | The board shows who raised a ticket; only admins see the phone number |
 
 ## Technology
 
@@ -36,15 +37,14 @@ Landing illustrations and sample analytics are explicitly illustrative. The live
 - **Transport:** WebSockets, AudioWorklet, Web Audio API, versioned PCM frames
 - **Persistence:** SQLite
 - **Sarvam:** Saaras v4 (speech-to-text), Sarvam 105B (tool decisions), Bulbul v3 (text-to-speech)
-- **Optional:** Groq for agent-context authoring; Gemini, Groq or OpenAI-compatible language providers with local speech mode
+- **Optional:** Gemini, Groq or OpenAI-compatible language providers with local speech mode
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    A[Microphone / text] --> B[Browser AudioWorklet]
+    A[Microphone] --> B[Browser AudioWorklet]
     B -->|PCM16 WebSocket| C[FastAPI session]
-    A -->|Text input| C
     C --> D[Saaras STT]
     D --> E[Sarvam 105B]
     C --> E
@@ -88,43 +88,38 @@ FENNVOX_SARVAM_TTS_MODEL=bulbul:v3
 FENNVOX_SARVAM_SPEAKER=shubh
 ```
 
-`SARVAM_API_KEY` is required for Sarvam mode. Set the optional `GROQ_API_KEY` to enable AI-assisted agent asset authoring. Keep credentials server-side; never add them to client-side environment variables.
+`SARVAM_API_KEY` is required for Sarvam mode. Keep credentials server-side; never add them to client-side environment variables.
 
 ```bash
 ./scripts/dev.sh --sarvam
 ```
 
-Open http://localhost:3000. The backend runs on loopback port 8000. Stop both services using Ctrl-C.
+Open http://localhost:3000 and choose **Add your company**. The sidebar of the admin page then shows the two links to share with your workers. A new company starts with four example machines; replace them under **Machines**. Stop everything using Ctrl-C.
 
-### Public address
+The first company created on an existing database takes over the calls and tickets recorded before companies existed.
 
-Page metadata, the sitemap and social previews use `http://localhost:3000` by default. Before publishing the landing page, set its real address in `frontend/.env.local` and rebuild:
+### Phones and public addresses
+
+Phone browsers only allow the microphone on `https` addresses. Put an `https` address in front of port 3000 (port 8000 stays private, because the frontend forwards calls and data to it), then set it in both places and restart:
 
 ```dotenv
+# .env
+FENNVOX_ORIGIN=http://localhost:3000,https://your-domain.example
+# frontend/.env.local
 NEXT_PUBLIC_SITE_URL=https://your-domain.example
 ```
 
-The landing page is indexable. `/playground` is marked `noindex` because it is a private local tool.
-
-### Workspace
-
-1. Choose an agent asset and a conversation language.
-2. Start a voice or text session and submit an equipment incident.
-3. Review the verified equipment, tool evidence and proposed ticket.
-4. Confirm the draft to create a synthetic ticket, or modify the report before approving.
-5. Inspect the saved transcript and outcome in Session history.
+> **Before sharing a public address:** anyone with a company link can start a call, and anyone who can open the site can create a company. Both use your Sarvam credits. Set `FENNVOX_ALLOW_SIGNUP=false` once your companies exist, and keep `FENNVOX_MAX_SESSIONS` low.
 
 ## Security and scope
 
-Fennvox enforces exact Origin admission, a local session cookie, bounded WebSocket frames, typed arguments, tool permissions and per-draft confirmation. An active, presented draft is required before any ticket write. SQLite constraints prevent duplicate open tickets for the same synthetic equipment.
+- Company passwords are stored as salted scrypt hashes. Sign-in lasts 12 hours in a signed, HTTP-only cookie, and repeated guesses are slowed down. There is no password reset yet.
+- Every admin request is limited to the signed-in company. Company links contain a random part, so a board cannot be found by guessing a name. Anyone who has the link can read that board.
+- The server checks the page's origin, frame sizes, tool arguments, company rules and the caller's confirmation before it writes a ticket.
+- Every page sends a Content Security Policy, framing protection and a microphone-only Permissions Policy. The policy allows inline scripts because pages are prerendered; replace this with nonces before serving untrusted content.
+- Microphone audio is not stored. In Sarvam mode, speech, transcripts and replies are processed by Sarvam. Names, phone numbers, transcripts and tickets stay in the local database, readable only by the account that runs the backend, until you delete them.
 
-Every page sends a Content Security Policy, framing protection and a microphone-only Permissions Policy. API responses are never cached, request bodies are limited to 256 KiB, and the API schema is not published. The database is readable only by the account that runs the backend. The policy allows inline scripts because pages are prerendered; replace this with nonces before serving untrusted content.
-
-A crash in one workspace view is contained to that view, so navigation and an active voice session continue.
-
-Raw microphone audio is not stored locally by default. In Sarvam mode, completed speech, transcripts and response text are processed by the configured provider. Session transcripts, action evidence and usage records are retained locally.
-
-The current release is a **local single-workspace prototype**, with synthetic equipment and tickets. Public multi-user hosting requires deployment-specific authentication, TLS, isolation, abuse protection and data-retention policies.
+This release runs on one computer with one SQLite database. Large public hosting still needs per-visitor rate limits, backups and a data-retention policy.
 
 ## Development
 
