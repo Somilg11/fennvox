@@ -34,6 +34,8 @@ Every company has its own two links, machines, tickets, calls and rules. A phone
 | Your machine list | Upload Excel or CSV, or paste rows. Columns are matched, and nothing is saved before a preview |
 | Your links | Admins change the call link, board link and helpline number under **Settings** |
 | Known caller | The board shows who raised a ticket; only admins see the phone number |
+| Light and dark | The call page and the public board have a toggle, and the browser remembers the choice. The admin dashboard is dark |
+| Step-by-step guide | **Demo guide** walks an admin through the app, highlighting one part of the page at a time |
 
 ## Technology
 
@@ -99,13 +101,13 @@ FENNVOX_SARVAM_SPEAKER=shubh
 ./scripts/dev.sh --sarvam
 ```
 
-Open http://localhost:3000 and choose **Add your company**. The sidebar of the admin page then shows the two links to share with your workers. A new company starts with four example machines. Under **Machines**, upload your own list (.xlsx, .csv or pasted cells with an ID, name and place) and remove the examples. IDs already on the list are updated, up to 1,000 machines per company.
+Press Ctrl-C to stop it. Open http://localhost:3000 and choose **Add your company**. The sidebar of the admin page then shows the two links to share with your workers. A new company starts with four example machines. Under **Machines**, upload your own list (.xlsx, .csv or pasted cells with an ID, name and place) and remove the examples. IDs already on the list are updated, up to 1,000 machines per company. **Demo guide**, at the top of every admin page, explains each step.
 
 ### Teach the helper a machine
 
 Open a machine under **Machines** and add its model and some notes, or paste a page of its manual. With `GROQ_API_KEY` set, **Write details** drafts what it does, what workers call it, usual problems, questions to ask and simple how-to steps. The notes, name, place and current details are sent to Groq. Nothing is stored until you save.
 
-Groq can be wrong about a specific model, so callers hear only the steps you tick as checked. When someone reports a fault, the helper first asks up to two of your questions and adds the answers to the ticket. During a call, the notes used for an answer are sent to the configured conversation provider. Stop everything using Ctrl-C.
+Groq can be wrong about a specific model, so callers hear only the steps you tick as checked. When someone reports a fault, the helper first asks up to two of your questions and adds the answers to the ticket. During a call, the notes used for an answer are sent to the configured conversation provider.
 
 The first company created on an existing database takes over the calls and tickets recorded before companies existed.
 
@@ -113,7 +115,7 @@ A company created before emails existed signs in with its company name in the em
 
 ### Developer mode
 
-Set `FENNVOX_DEVELOPER_MODE=true` in `.env` and restart to show how the engine works. The admin sidebar gains the voice playground, analytics, usage, an overview and the engine architecture, and the homepage gains its metrics section. When it is off, these views are hidden and the server answers 404 for their data. A production frontend reads this setting while it is built.
+Set `FENNVOX_DEVELOPER_MODE=true` in `.env` and restart to show how the engine works. The admin sidebar gains the voice playground, analytics, usage, an overview and the engine architecture, the homepage gains its metrics section, and the guide adds a test call in the playground. When it is off, these views are hidden and the server answers 404 for their data. A production frontend reads this setting while it is built.
 
 ### Phones and public addresses
 
