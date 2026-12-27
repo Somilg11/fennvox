@@ -18,8 +18,8 @@ const LISTS = [
 ] as const;
 
 /** Everything about one machine. Groq drafts from the admin's words; only Save stores anything. */
-export function MachineSheet({ machine, taken, onClose, onSave }: {
-  machine: Machine | null; taken: (id: string) => boolean; onClose: () => void; onSave: (machine: Machine) => Promise<string | null>;
+export function MachineSheet({ machine, taken, onSave, ...slide }: {
+  machine: Machine | null; taken: (id: string) => boolean; closing: boolean; onClose: () => void; onClosed: () => void; onSave: (machine: Machine) => Promise<string | null>;
 }) {
   const [identity, setIdentity] = useState({ asset_id: machine?.asset_id ?? "", name: machine?.name ?? "", location: machine?.location ?? "" });
   const [details, setDetails] = useState<MachineDetails>({ ...blank, ...machine?.details });
@@ -84,7 +84,7 @@ export function MachineSheet({ machine, taken, onClose, onSave }: {
       title={machine ? machine.name : "Add a machine"}
       subtitle={machine ? `${machine.asset_id} · What the helper knows about it.` : "The more the helper knows, the more it can answer."}
       busy={!!busy}
-      onClose={onClose}
+      {...slide}
     >
       <form className="machine-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <div className="asset-sheet-body agent-profile-form">

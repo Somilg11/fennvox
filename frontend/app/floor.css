@@ -3,7 +3,7 @@
    clears them. Phones enlarge inputs and buttons, in responsive.css and at the end of this file. */
 .floor { display:flex; flex-direction:column; min-height:100dvh; background:#0d0d0f; color:#e5e5e7; font-size:13px; line-height:1.5; }
 .floor,.desk,.asset-sheet { --panel:#1b1b1e; --panel-head:#202024; --inset:#26262b; --soft:#a3a3ac; --amber:#edb074; }
-.floor :is(a,button,input):focus-visible,.desk :is(a,button,input):focus-visible { outline:2px solid var(--amber)!important; outline-offset:2px; }
+.floor :is(a,button):focus-visible,.desk :is(a,button):focus-visible { outline:2px solid var(--amber)!important; outline-offset:2px; }
 .floor h1 { margin:0; font-size:21px; font-weight:550; line-height:1.25; letter-spacing:-.02em; color:#f2f2f3; }
 .floor-header { position:sticky; top:0; z-index:5; display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:54px; padding:env(safe-area-inset-top) max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left)); background:#000; }
 .floor-header > a:first-child { display:flex; align-items:center; gap:8px; min-height:44px; font-size:19px; font-weight:600; letter-spacing:-.04em; color:#fff; }
@@ -38,8 +38,6 @@
 .desk code { color:#cfae83; font-size:.93em; }
 .desk-search { display:flex; align-items:center; gap:8px; width:min(100%,220px); min-height:34px; padding:0 10px; border-radius:8px; background:#29292e; color:var(--soft); }
 .desk-search input { flex:1; min-width:0; background:none; color:#ececee; font-size:12px; }
-.desk-search:focus-within { box-shadow:inset 0 0 0 1.5px var(--amber)!important; }
-.desk .desk-search input:focus-visible { outline:none!important; }
 .desk-empty { display:grid; justify-items:center; align-content:center; gap:8px; padding:44px 20px; text-align:center; }
 .desk-empty strong { margin-top:6px; font-size:14px; font-weight:550; color:#ececee; }
 .desk-empty p { max-width:400px; margin:0; color:var(--soft); }
@@ -173,10 +171,8 @@
 .desk-problems ul { display:grid; gap:4px; max-height:180px; margin:4px 0 0; padding:0 0 0 18px; overflow:auto; color:var(--soft); }
 .desk-settings { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
 .desk-address { display:flex; align-items:center; min-height:38px; border-radius:7px; background:#26262b; }
-.desk-address:focus-within { background:#2d2d33; box-shadow:inset 0 0 0 1px var(--amber)!important; }
 .desk-address i { padding-left:12px; color:#93939d; font-style:normal; font-weight:400; }
 .desk-fields .desk-address input { min-width:0; padding-left:1px; border:0!important; background:none; }
-.desk .desk-address input:focus-visible { outline:none!important; }
 .desk-address button { flex:none; display:grid; place-items:center; width:38px; height:38px; color:var(--soft); }
 .desk-address button:hover { color:#fff; }
 .desk-ok { display:inline-flex; align-items:center; gap:6px; color:#7dd6a0; font-size:12px; }
@@ -184,7 +180,6 @@
 /* Machine library and its side sheet, on top of the agent library's own styles. */
 .machine-actions { display:flex; align-items:center; gap:8px; flex:none; }
 .machine-actions .agent-search { width:210px; }
-.app-shell .agent-search:focus-within { box-shadow:inset 0 0 0 1px var(--amber,#edb074); }
 .agent-card-icon.category-factory { background:#30251b; color:#edb074; }
 .machine-number { margin-top:-5px; color:#a3a3ac; font-size:11px; }
 .machine-number code { color:#cfae83; }
@@ -218,6 +213,15 @@
 .asset-sheet .machine-guides footer label { display:flex; align-items:center; gap:7px; min-height:28px; font-size:12px; font-weight:400; }
 .asset-sheet .machine-guides input[type="checkbox"] { flex:none; width:16px; height:16px; min-height:0; padding:0; accent-color:#edb074; }
 .machine-foot { display:flex; align-items:center; gap:7px; color:#a3a3ac; font-size:11px; }
+
+/* A focused text field gets brighter instead of an outline. Buttons keep a ring, which browsers
+   show only to people who move with the keyboard. */
+:is(.app-shell,.floor,.asset-sheet,.stage-dialog) :is(input:not([type="checkbox"]),textarea):is(:focus,:focus-visible) { outline:none!important; box-shadow:none!important; }
+:is(.floor,.app-shell,.asset-sheet) :is(.desk-fields,.desk-finish,.desk-paste,.machine-form) :is(input:not([type="checkbox"]),textarea):focus { background:#34343b; }
+:is(.app-shell,.floor) :is(.sidebar-search,.text-input,.desk-search,.agent-search,.desk-address,.contract-search,.incident-search,.incident-filters label,.history-toolbar > label,.hq-graph-tools > label):focus-within { background:#34343b!important; border-color:transparent!important; box-shadow:none!important; }
+:is(.app-shell,.floor) .desk-address input:focus { background:none; }
+.call-type input { transition:background .18s ease; }
+.floor .call-type input:focus { background:#34343b; }
 
 /* Sidebar */
 .sign-out { display:grid; place-items:center; width:36px; height:36px; margin-left:auto; border-radius:8px; color:#a3a3ac; }

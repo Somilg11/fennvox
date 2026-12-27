@@ -22,6 +22,7 @@ const key = (id: string) => id.toLowerCase().replace(/[\s\-_/.]+/g, "");
 export function MachineList() {
   const { data, error, reload, replace } = useRemote<Machine[]>("machines");
   const [sheet, setSheet] = useState<{ kind: "edit"; machine: Machine | null } | { kind: "import" } | { kind: "remove"; machine: Machine } | null>(null);
+  const [closing, setClosing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -29,8 +30,10 @@ export function MachineList() {
   function open(next: typeof sheet) {
     setNotice(null);
     setFailure(null);
+    setClosing(false);
     setSheet(next);
   }
+  const slide = { closing, onClose: () => setClosing(true), onClosed: () => setSheet(null) };
   /** Returns what went wrong, or null once the change is stored and the sheet can close. */
   async function change(work: () => Promise<{ machines: Machine[]; notice: string }>) {
     setBusy(true);
@@ -39,7 +42,7 @@ export function MachineList() {
       const result = await work();
       replace(result.machines);
       setNotice(result.notice);
-      setSheet(null);
+      setClosing(true);
       return null;
     } catch (reason) {
       const problem = reason instanceof Error ? reason.message : "The list was not changed.";
@@ -72,7 +75,7 @@ export function MachineList() {
           <Button size="sm" icon={<Plus size={15} />} onClick={() => open({ kind: "edit", machine: null })}>Add machine</Button>
         </div>
       </section>
-      {!sheet && notice && <div className="agent-notice mascot-inline-notice" role="status"><FennMascot size={36} expression="saved" />{notice}</div>}
+      {(!sheet || closing) && notice && <div className="agent-notice mascot-inline-notice" role="status"><FennMascot size={36} expression="saved" />{notice}</div>}
       {!sheet && (failure || error) && <div className="agent-error mascot-inline-notice" role="alert"><FennMascot size={34} expression="alert" />{failure || error}</div>}
       <section className="agent-catalog">
         <div className="agent-library-toolbar">
@@ -108,24 +111,24 @@ export function MachineList() {
         </div>
       </section>
       {sheet?.kind === "edit" && (
-        <MachineSheet machine={sheet.machine} taken={(id) => data.some((machine) => key(machine.asset_id) === key(id))} onClose={() => setSheet(null)} onSave={(machine) => save([machine])} />
+        <MachineSheet machine={sheet.machine} taken={(id) => data.some((machine) => key(machine.asset_id) === key(id))} {...slide} onSave={(machine) => save([machine])} />
       )}
       {sheet?.kind === "import" && (
-        <SideSheet title="Import machines" subtitle="From Excel, CSV or copied cells. You see everything before it is saved." busy={busy} onClose={() => setSheet(null)}>
+        <SideSheet title="Import machines" subtitle="From Excel, CSV or copied cells. You see everything before it is saved." busy={busy} {...slide}>
           <div className="asset-sheet-body">
             {failure && <div className="agent-error mascot-inline-notice" role="alert"><FennMascot size={32} expression="alert" />{failure}</div>}
-            <MachineImport existing={data} busy={busy} onSave={async (list) => !(await save(list))} />
+            <MachineImport existing={data} busy={busy} onSave={save} />
           </div>
         </SideSheet>
       )}
       {sheet?.kind === "remove" && (
-        <SideSheet title="Remove this machine?" subtitle="Callers will no longer be able to report it." busy={busy} onClose={() => setSheet(null)}>
+        <SideSheet title="Remove this machine?" subtitle="Callers will no longer be able to report it." busy={busy} {...slide}>
           <div className="asset-sheet-body">
             <div className="delete-asset-warning"><FennMascot size={50} expression="alert" /><div><strong>{sheet.machine.name}, {sheet.machine.asset_id}</strong><p>Its details are deleted. Tickets and calls about it stay. This cannot be undone.</p></div></div>
             {failure && <div className="agent-error mascot-inline-notice" role="alert"><FennMascot size={34} expression="alert" />{failure}</div>}
           </div>
           <footer className="asset-sheet-footer">
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setSheet(null)}>Cancel</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={slide.onClose}>Cancel</Button>
             <Button size="sm" variant="destructive" icon={<Trash2 size={14} />} loading={busy} onClick={() => void change(async () => ({ machines: await api<Machine[]>(`machines/${encodeURIComponent(sheet.machine.asset_id)}`, { method: "DELETE" }), notice: `${sheet.machine.name} removed.` }))}>Remove</Button>
           </footer>
         </SideSheet>

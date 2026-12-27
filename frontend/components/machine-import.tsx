@@ -24,7 +24,7 @@ export function downloadMachines(machines: Machine[], name: string) {
 }
 
 /** Load a whole list at once. Nothing is saved until the admin has seen what was understood. */
-export function MachineImport({ existing, busy, onSave }: { existing: Machine[]; busy: boolean; onSave: (machines: Machine[]) => Promise<boolean> }) {
+export function MachineImport({ existing, busy, onSave }: { existing: Machine[]; busy: boolean; onSave: (machines: Machine[]) => Promise<unknown> }) {
   const input = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<string[][] | null>(null);
   const [layout, setLayout] = useState<MachineLayout | null>(null);
@@ -138,9 +138,7 @@ export function MachineImport({ existing, busy, onSave }: { existing: Machine[];
           size="sm"
           loading={busy}
           disabled={!machines.length}
-          onClick={async () => {
-            if (await onSave(machines.map(({ asset_id, name, location, details }) => ({ asset_id, name, location, details })))) close();
-          }}
+          onClick={() => void onSave(machines.map(({ asset_id, name, location, details }) => ({ asset_id, name, location, details })))}
         >
           {`Save ${machines.length} ${machines.length === 1 ? "machine" : "machines"}`}
         </Button>
