@@ -18,10 +18,10 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 # Local browsers share localhost cookies; allow a bounded 16 KiB handshake line.
-WEBSOCKETS_MAX_LINE_LENGTH=16384 PYTHONPATH=backend .venv/bin/uvicorn fennvox.app:app --host localhost --port 8000 \
-  --ws-max-size 65536 --ws-max-queue 16 --limit-concurrency 32 &
+WEBSOCKETS_MAX_LINE_LENGTH=16384 PYTHONPATH=backend .venv/bin/uvicorn fennvox.app:app --host 127.0.0.1 --port 8000 \
+  --ws-max-size 65536 --ws-max-queue 16 --limit-concurrency 200 &
 backend_pid=$!
 npm --prefix frontend run dev &
 frontend_pid=$!
-echo 'Playground: http://localhost:3000. API: http://localhost:8000. Ctrl-C stops both.'
+echo 'Fennvox: http://localhost:3000. Ctrl-C stops it.'
 while kill -0 "$backend_pid" 2>/dev/null && kill -0 "$frontend_pid" 2>/dev/null; do sleep 1; done

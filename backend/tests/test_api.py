@@ -2,36 +2,13 @@ from fastapi.testclient import TestClient
 from fennvox import app as module
 
 
-def test_local_auth_origin_and_private_endpoints(tmp_path, monkeypatch):
-    from fennvox.store import Store
-
-    monkeypatch.setattr(module, "store", Store(str(tmp_path / "api.sqlite3")))
-    monkeypatch.setattr(module.models, "load", lambda: None)
-    with TestClient(module.app) as client:
-        assert client.get("/api/sessions").status_code == 401
-        assert (
-            client.post("/api/bootstrap", headers={"origin": "https://evil.example"}).status_code
-            == 403
-        )
-        assert (
-            client.post("/api/bootstrap", headers={"origin": "http://localhost:3000"}).status_code
-            == 200
-        )
-        assert client.get("/api/health").status_code == 200
-        assert len(client.get("/api/assets").json()) == 4
-        assert client.get("/api/analytics").json()["conversations"] == 0
-        assert client.get("/api/sessions/unknown").status_code == 404
-        with client.websocket_connect("/ws", headers={"origin": "http://localhost:3000"}) as ws:
-            assert ws.receive_json()["type"] == "error"
-
-
 def test_websocket_pcm_to_confirmed_ticket_with_mocked_models(tmp_path, monkeypatch):
     import json
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
     import numpy as np
-    from conftest import FakeModels
+    from conftest import HELLO, FakeModels, sign_up
     from fennvox.audio import HEADER
     from fennvox.store import Store
 
@@ -69,8 +46,11 @@ def test_websocket_pcm_to_confirmed_ticket_with_mocked_models(tmp_path, monkeypa
     monkeypatch.setattr(module, "models", fake_models)
     monkeypatch.setattr(module, "provider", fake_provider)
     with TestClient(module.app) as client:
-        client.post("/api/bootstrap", headers={"origin": "http://localhost:3000"})
-        with client.websocket_connect("/ws", headers={"origin": "http://localhost:3000"}) as ws:
+        company = sign_up(client)
+        with client.websocket_connect(
+            f"/ws?company={company}", headers={"origin": "http://localhost:3000"}
+        ) as ws:
+            ws.send_json(HELLO)
             assert ws.receive_json()["type"] == "ready"
             for sequence in range(24):
                 value = 16000 if sequence < 4 else 0
@@ -105,13 +85,13 @@ def test_websocket_pcm_to_confirmed_ticket_with_mocked_models(tmp_path, monkeypa
             ws.send_json({"type": "end"})
             while ws.receive()["type"] != "websocket.close":
                 pass
-        analytics = client.get("/api/analytics").json()
-        assert analytics["tickets"] == 1
-        assert analytics["tool_outcomes"]["success"] == 4
-        assert len(analytics["activity_days"]) == 14
-        assert analytics["activity_days"] == sorted(analytics["activity_days"])
-        assert sum(item["count"] for item in analytics["tool_activity"]) == 4
-        assert analytics["daily_sessions"][-1]["count"] == 1
+        board = client.get("/api/board").json()
+        assert [ticket["asset_name"] for ticket in board["open"]] == ["Conveyor 04"]
+        assert (board["open"][0]["raised_by"], board["open"][0]["raised_phone"]) == (
+            "Ravi",
+            "9876543210",
+        )
+        assert client.get("/api/sessions").json()[0]["outcome"] == "ticket_created"
 
 
 async def test_connection_limit_reserves_before_accept(monkeypatch):
@@ -123,7 +103,6 @@ async def test_connection_limit_reserves_before_accept(monkeypatch):
 
     class Socket:
         headers = {"origin": "http://localhost:3000"}
-        cookies = {"fennvox_access": module.access_token}
         client = SimpleNamespace(host="127.0.0.1")
         closed = None
 

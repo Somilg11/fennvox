@@ -6,7 +6,7 @@ HINDI_QUESTIONS = {
     "asset": "किस उपकरण में समस्या है? उसका एसेट आईडी या नाम बताइए।",
     "issue": "उपकरण में क्या खराबी दिखाई दे रही है?",
     "urgency": "इस समस्या की प्राथमिकता बताइए: low, normal, high या critical?",
-    "confirmation": "टिकट का ड्राफ्ट देखिए। बनाने के लिए Confirm ticket बटन दबाइए।",
+    "confirmation": "टिकट का ड्राफ्ट देखिए। सही है तो हाँ बोलिए।",
     "clarify": "मैं उपकरण खोज सकता हूँ और रखरखाव टिकट का ड्राफ्ट बना सकता हूँ। क्या समस्या है?",
 }
 
@@ -41,20 +41,22 @@ def result_speech(name: str, result: dict, language: str) -> str:
     if name == "lookup_equipment":
         return (
             " ".join(
-                f"{a['name']}, एसेट {a['asset_id']}, स्थान {a['location']}। स्थिति {a['status']}।"
+                f"{a['name']}, एसेट {a['asset_id']}, स्थान {a['location']}।"
                 for a in result["equipment"]
             )
             or "उपकरण नहीं मिला। एसेट आईडी या नाम जाँचिए।"
         )
     if name == "list_existing_tickets":
-        return f"इस उपकरण के लिए पहले से {len(result['tickets'])} टिकट हैं।"
+        if result["tickets"]:
+            return f"इस मशीन का टिकट {result['tickets'][0]['id']} पहले से खुला है। नया टिकट नहीं बनेगा।"
+        return "इस मशीन का कोई खुला टिकट नहीं है।"
     if "existing_ticket" in result:
         return f"टिकट {result['existing_ticket']['id']} पहले से मौजूद है। नया ड्राफ्ट नहीं बना।"
     if "draft" in result:
         d = result["draft"]
         return (
             f"एसेट {d['asset_id']} के लिए {d['reported_urgency']} प्राथमिकता का ड्राफ्ट तैयार है। "
-            f"समस्या: {d['issue']}। जाँचकर Confirm ticket बटन दबाइए।"
+            f"समस्या: {d['issue']}। सही है तो हाँ बोलिए।"
         )
     t = result["ticket"]
     if t["duplicate"]:

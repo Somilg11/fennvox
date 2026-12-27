@@ -9,7 +9,7 @@ TOOL_POLICY = {
     "lookup_equipment": {
         "label": "Look up equipment",
         "category": "Read",
-        "description": "Read synthetic equipment IDs, names, locations and recorded status.",
+        "description": "Read machine IDs, names and locations from your list.",
         "confirmation": False,
     },
     "list_existing_tickets": {

@@ -15,33 +15,38 @@ from typing import Any
 import numpy as np
 
 from .audio import Endpoint, PCMProtocol
+from .company import Company
 from .config import Settings
 from .language import question, result_speech
 from .metering import TurnMeter
 from .models import Models, VADState
 from .provider import Provider, ToolCall
 from .sarvam import EnergyVAD
-from .store import Store, now
+from .store import now
 from .tools import QUESTIONS, PolicyBlocked, Tools, asset_key, explicit_asset_ids
 
 logger = logging.getLogger("fennvox.engine")
 STATES = {"idle", "listening", "transcribing", "thinking", "speaking", "interrupted", "error"}
+YES = r"(?:yes|haan ji|haan|han|जी हाँ|जी हां|हाँ|हां)"
 CONFIRM = re.compile(
-    r"^(?:confirm ticket|confirm the ticket|yes confirm ticket|yes create the ticket)[.!? ]*$", re.I
+    rf"^(?:{YES}[,.।! ]*)?(?:confirm(?: the)? ticket|create (?:the )?ticket|"
+    r"ticket bana(?: ?do|o)|टिकट बना(?: ?दो|ओ| दीजिए))[.!?। ]*$",
+    re.I,
 )
+PLAIN_YES = re.compile(rf"^{YES}[.!। ]*$", re.I)
 
 
 class Session:
     def __init__(
         self,
         settings: Settings,
-        store: Store,
+        store: Company,
         models: Models,
         provider: Provider,
         send: Callable[[dict], Awaitable[None]],
         session_id: str | None = None,
         language: str | None = None,
-        agent_asset: dict | None = None,
+        caller: dict[str, str] | None = None,
     ) -> None:
         self.id = session_id or str(uuid.uuid4())
         self.settings, self.store, self.models, self.provider = settings, store, models, provider
@@ -52,11 +57,7 @@ class Session:
             settings.silence_ms, settings.pre_roll_ms, settings.max_utterance_ms
         )
         self.language = language or settings.language
-        self.agent_asset = agent_asset or {
-            "id": "warehouse",
-            "name": "Warehouse maintenance",
-            "mode": "maintenance",
-        }
+        self.caller = caller or {}
         self.vad = EnergyVAD() if settings.provider == "sarvam" else VADState(models.vad)
         self.history: list[dict[str, Any]] = []
         self.task: asyncio.Task | None = None
@@ -105,26 +106,13 @@ class Session:
             await self.store.event(self.id, "state_interval", {"state": previous, "ms": elapsed})
 
     async def start(self) -> None:
-        await self.store.execute(
-            "INSERT INTO sessions VALUES (?,?,?,?,?)",
-            (
-                self.id,
-                now(),
-                None,
-                self.settings.provider,
-                self.settings.model,
-            ),
+        await self.store.start_call(
+            self.id, self.settings.provider, self.settings.model, self.caller
         )
         await self.store.event(
             self.id,
             "session_metadata",
-            {
-                "language": self.language,
-                "agent_asset_id": self.agent_asset["id"],
-                "agent_asset_name": self.agent_asset["name"],
-                "agent_asset_mode": self.agent_asset["mode"],
-                "agent_asset_revision": self.agent_asset.get("updated_at"),
-            },
+            {"language": self.language},
         )
         await self.emit(
             "ready",
@@ -132,8 +120,6 @@ class Session:
             sample_rate=16000,
             frame_samples=512,
             language=self.language,
-            agent_asset_id=self.agent_asset["id"],
-            agent_asset_name=self.agent_asset["name"],
         )
         await self.status("listening")
 
@@ -249,7 +235,7 @@ class Session:
                 # A correction revokes the previous confirmation target; new facts need review.
                 if (
                     self.tools.active_draft
-                    and not (draft_id == self.tools.active_draft or CONFIRM.fullmatch(text.strip()))
+                    and not (draft_id == self.tools.active_draft or self.confirms(text))
                     and re.search(
                         r"\b(?:no|cancel|actually|change|wrong|correction|instead)\b|नहीं|गलत",
                         text.casefold(),
@@ -263,24 +249,9 @@ class Session:
                 self.history = turn_history
                 self.trim_history(turn_history)
                 await self.status("thinking")
-                explicit_ids = explicit_asset_ids(
-                    text, await self.store.query("SELECT asset_id FROM assets")
-                )
+                explicit_ids = explicit_asset_ids(text, await self.store.machines())
                 active = self.tools.active_draft
-                if self.agent_asset["mode"] == "conversation":
-                    start = time.perf_counter()
-                    meter.metrics["llm_calls"] = 1
-                    try:
-                        answer = await self.provider.answer_profile(
-                            self.agent_asset, turn_history, self.language, meter.add_usage
-                        )
-                    finally:
-                        meter.metrics["llm_ms"] = (time.perf_counter() - start) * 1000
-                    if not self.current(rid):
-                        return
-                    await self.speak(rid, answer)
-                    turn_history.append({"role": "assistant", "content": answer})
-                elif active and ((draft_id == active) or CONFIRM.fullmatch(text.strip())):
+                if active and (draft_id == active or self.confirms(text)):
                     self.tools.confirmed = active
                     result = await self.execute_tool(
                         "create_ticket", {"draft_id": active, "confirmation": True}
@@ -579,14 +550,19 @@ class Session:
         elif lowered.strip(" .!?") in {"low", "normal", "high", "critical"}:
             self.intake_urgency = lowered.strip(" .!?")
 
+    def confirms(self, text: str) -> bool:
+        """A plain yes counts only as the reply to a ticket readback, not to another question."""
+        text = text.strip()
+        return bool(
+            CONFIRM.fullmatch(text) or (self.last_question is None and PLAIN_YES.fullmatch(text))
+        )
+
     async def execute_tool(self, name: str, arguments: dict) -> dict:
         metrics = self.metrics
         call_id = str(uuid.uuid4())
         await self.emit("tool", name=name, call_id=call_id, status="running", arguments=arguments)
         tool_started = time.perf_counter()
         try:
-            if self.agent_asset["mode"] != "maintenance":
-                raise PolicyBlocked(name)
             result = await self.tools.run(name, arguments)
         except PolicyBlocked as exc:
             result = {
@@ -627,6 +603,7 @@ class Session:
             result=result,
         )
         if "draft" in result:
+            self.last_question = None
             await self.emit("draft", draft=result["draft"])
             await self.tools.presented(result["draft"]["id"])
         if "ticket" in result:

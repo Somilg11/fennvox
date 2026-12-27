@@ -61,9 +61,7 @@ async def test_incident_workflow_checks_once_and_requires_confirm(factory, provi
     assert len(await store.query("SELECT * FROM tickets")) == 1
     record = await store.session_record(session.id)
     assert record["session"]["outcome"] == "ticket_created"
-    report = await store.operations_report()
-    assert report["summary"]["confirmed_tickets"] == 1
-    assert len(report["handover"]["tickets"]) == 1
+    assert len((await store.ticket_board())["open"]) == 1
     await session.close()
 
 
@@ -87,9 +85,8 @@ async def test_blocked_draft_is_not_retried_or_enabled(factory, provider, store)
     assert not await store.tool_allowed("create_ticket")
     assert not await store.query("SELECT * FROM drafts")
     assert not await store.query("SELECT * FROM tickets")
-    report = await store.operations_report()
-    assert report["summary"]["blocked_sessions"] == 1
-    assert report["handover"]["blocked"][0]["asset_id"] == "CV-04"
+    record = await store.session_record(session.id)
+    assert record["session"]["outcome"] == "blocked"
     await session.close()
 
 

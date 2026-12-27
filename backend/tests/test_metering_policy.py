@@ -2,12 +2,17 @@ import asyncio
 import contextlib
 
 import pytest
+from conftest import sign_up
 from fastapi.testclient import TestClient
 from fennvox import app as module
 from fennvox.metering import TurnMeter
 from fennvox.store import Store
 from fennvox.tools import Tools
 from test_engine import drain
+
+
+async def ledger(store):
+    return await store.query("SELECT * FROM usage_events ORDER BY rowid")
 
 
 def test_meter_unknown_usage_and_session_isolation():
@@ -39,15 +44,10 @@ async def test_usage_ledger_idempotency_totals_and_unknown_values(store):
     await store.record_usage(a.record())
     await store.record_usage(a.record())
     await store.record_usage(b.record())
-    report = await store.usage_report(7)
-    assert report["totals"]["turns"] == 2
-    assert report["totals"]["input_tokens"] == 12
-    assert report["totals"]["unreported_turns"] == 1
-    assert report["totals"]["audio_input_seconds"] == 3
-    assert len(report["days"]) == 7
-    assert len(report["providers"]) == 2
-    assert report["daily"][0]["output_tokens"] == 3
-    assert report["currency"] is None and not report["pricing_configured"]
+    first, second = await ledger(store)
+    assert (first["input_tokens"], first["output_tokens"], first["usage_complete"]) == (12, 3, 1)
+    assert first["audio_input_seconds"] == 3
+    assert (second["input_tokens"], second["usage_complete"]) == (None, 0)
 
 
 async def test_engine_records_completed_turn_and_audio_units(factory, store):
@@ -55,13 +55,12 @@ async def test_engine_records_completed_turn_and_audio_units(factory, store):
     await result.session.start()
     await result.session.text("Help with the conveyor")
     await drain(result)
-    report = await store.usage_report(30)
-    assert report["totals"]["turns"] == 1
-    assert report["totals"]["input_tokens"] == 10
-    assert report["totals"]["output_tokens"] == 5
-    assert report["totals"]["audio_input_seconds"] == 0
-    assert report["totals"]["audio_output_seconds"] > 0
-    assert report["records"][0]["outcome"] == "completed"
+    [record] = await ledger(store)
+    assert record["input_tokens"] == 10
+    assert record["output_tokens"] == 5
+    assert record["audio_input_seconds"] == 0
+    assert record["audio_output_seconds"] > 0
+    assert record["outcome"] == "completed"
     await result.session.close()
 
 
@@ -81,10 +80,10 @@ async def test_cancelled_provider_turn_has_unknown_tokens_in_ledger(factory, pro
     await result.session.interrupt()
     with contextlib.suppress(asyncio.CancelledError):
         await old
-    report = await store.usage_report(30)
-    assert report["records"][0]["outcome"] == "interrupted"
-    assert report["records"][0]["input_tokens"] is None
-    assert report["totals"]["unreported_turns"] == 1
+    [record] = await ledger(store)
+    assert record["outcome"] == "interrupted"
+    assert record["input_tokens"] is None
+    assert not record["usage_complete"]
     await result.session.close()
 
 
@@ -128,12 +127,9 @@ def test_private_usage_and_policy_api_validation(tmp_path, monkeypatch):
     monkeypatch.setattr(module, "store", Store(str(tmp_path / "control.sqlite3")))
     monkeypatch.setattr(module.models, "load", lambda: None)
     with TestClient(module.app) as client:
-        assert client.get("/api/usage").status_code == 401
         assert client.get("/api/permissions").status_code == 401
         headers = {"origin": "http://localhost:3000"}
-        client.post("/api/bootstrap", headers=headers)
-        assert client.get("/api/usage?days=7").json()["period_days"] == 7
-        assert client.get("/api/usage?days=91").status_code == 422
+        sign_up(client)
         assert (
             client.patch("/api/permissions", json={"rules": {"draft_ticket": False}}).status_code
             == 403
@@ -160,10 +156,9 @@ async def test_partial_provider_reports_are_preserved_and_flagged(store):
     meter.metrics["llm_calls"] = 2
     meter.add_usage({"input": 12, "output": 3})
     await store.record_usage(meter.record())
-    report = await store.usage_report(7)
-    assert report["totals"]["input_tokens"] == 12
-    assert report["totals"]["unreported_turns"] == 1
-    assert not report["records"][0]["usage_complete"]
+    [record] = await ledger(store)
+    assert record["input_tokens"] == 12
+    assert not record["usage_complete"]
 
 
 async def test_provider_failure_records_unknown_usage_and_elapsed_time(factory, provider, store):
@@ -176,8 +171,7 @@ async def test_provider_failure_records_unknown_usage_and_elapsed_time(factory, 
     await result.session.start()
     await result.session.text("Conveyor fault")
     await drain(result)
-    report = await store.usage_report(30)
-    record = report["records"][0]
+    [record] = await ledger(store)
     assert record["outcome"] == "error"
     assert record["input_tokens"] is None
     assert record["llm_ms"] > 0

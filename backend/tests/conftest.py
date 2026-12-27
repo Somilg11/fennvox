@@ -7,12 +7,36 @@ from fennvox.config import Settings
 from fennvox.engine import Session
 from fennvox.store import Store
 
+ORIGIN = {"origin": "http://localhost:3000"}
+PASSWORD = "test-password"
+
+
+HELLO = {"type": "hello", "name": "Ravi", "phone": "9876543210"}
+
+
+def sign_up(client, company="Acme Steel"):
+    """Create a company, stay signed in as its admin and return its ID."""
+    body = {"company": company, "name": "Asha", "password": PASSWORD}
+    response = client.post("/api/sign-up", json=body, headers=ORIGIN)
+    assert response.status_code == 200, response.text
+    return response.json()["company"]["id"]
+
+
+@pytest.fixture(autouse=True)
+def known_settings(monkeypatch):
+    """Never depend on the developer's own configuration."""
+    from fennvox import app
+
+    monkeypatch.setattr(app.settings, "allow_signup", True)
+    monkeypatch.setattr(app, "limiter", app.Limiter())
+    monkeypatch.setattr(app.settings, "origin", ORIGIN["origin"])
+
 
 @pytest_asyncio.fixture
 async def store(tmp_path):
     db = Store(str(tmp_path / "test.sqlite3"))
     await db.initialize()
-    return db
+    return await db.add_company("Acme Steel", "hash")
 
 
 class FakeModels:

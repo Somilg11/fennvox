@@ -4,39 +4,48 @@ import json
 import logging
 import secrets
 import time
-from collections import Counter
-from collections.abc import Mapping
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, WebSocket
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.websockets import WebSocketDisconnect
 
-from .agent_assets import AgentProfile, BuilderRequest, build_agent, groq_key
+from .access import (
+    COOKIE,
+    LIFETIME,
+    Access,
+    Admin,
+    Limiter,
+    hash_password,
+    password_matches,
+)
+from .company import Company
 from .config import Settings
 from .engine import Session
 from .http_guard import HttpGuard
 from .models import Models
 from .policy import PolicyUpdate
 from .provider import Provider
-from .store import Store
+from .store import Store, name_key
 
 logger = logging.getLogger("fennvox.app")
 settings = Settings()
 store = Store(settings.database)
 models = Models(settings)
 provider = Provider(settings)
-access_token = secrets.token_urlsafe(32)
+access: Access
+limiter = Limiter()
 active: set[str] = set()
-authoring_lock = asyncio.Lock()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    global access
     await store.initialize()
+    access = Access(await store.saved_secret("access_secret"))
     load_task = asyncio.create_task(asyncio.to_thread(models.load))
     yield
     load_task.cancel()
@@ -54,7 +63,7 @@ app.add_middleware(HttpGuard)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.origin],
+    allow_origins=settings.origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
@@ -66,212 +75,218 @@ def local(request: Request) -> None:
         raise HTTPException(403, "Local laptop access only")
 
 
-def has_access(cookies: Mapping[str, str]) -> bool:
-    # Compare bytes: compare_digest raises TypeError for non-ASCII strings.
-    supplied = cookies.get("fennvox_access", "").encode("utf-8", "surrogateescape")
-    return secrets.compare_digest(supplied, access_token.encode())
-
-
-def authorize(request: Request) -> None:
+def admin(request: Request) -> Admin:
     local(request)
-    if not has_access(request.cookies):
-        raise HTTPException(401, "Open the local playground first")
+    found = access.read(request.cookies.get(COOKIE, ""))
+    if found is None:
+        raise HTTPException(401, "Sign in first")
+    return found
+
+
+async def own_company(found: Annotated[Admin, Depends(admin)]) -> Company:
+    """The signed-in admin's company, and the only one their requests can reach."""
+    company = await store.company(found.company)
+    if company is None:
+        raise HTTPException(401, "Sign in first")
+    return company
+
+
+async def linked_company(company_id: str) -> Company:
+    company = await store.company(company_id)
+    if company is None:
+        raise HTTPException(404, "This link does not belong to any company")
+    return company
+
+
+SignedIn = Annotated[Admin, Depends(admin)]
+Own = Annotated[Company, Depends(own_company)]
+Linked = Annotated[Company, Depends(linked_company)]
 
 
 def same_origin(request: Request) -> None:
-    if request.headers.get("origin") != settings.origin:
+    if request.headers.get("origin") not in settings.origins:
         raise HTTPException(403, "Invalid origin")
 
 
-@app.post("/api/bootstrap", dependencies=[Depends(local), Depends(same_origin)])
-async def bootstrap(response: Response) -> dict:
+class Body(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class SignInRequest(Body):
+    company: str = Field(min_length=2, max_length=60)
+    name: str = Field(min_length=1, max_length=60)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class SignUpRequest(SignInRequest):
+    password: str = Field(min_length=8, max_length=200)
+
+
+class FinishRequest(Body):
+    note: str = Field(default="", max_length=300)
+
+
+class MachineRequest(Body):
+    asset_id: str = Field(min_length=2, max_length=20, pattern=r"^[A-Za-z0-9][A-Za-z0-9 -]*$")
+    name: str = Field(min_length=2, max_length=60)
+    location: str = Field(min_length=1, max_length=60)
+
+
+class Caller(Body):
+    """Sent once when a call opens. Kept out of the address so it never reaches a log."""
+
+    type: Literal["hello"]
+    name: str = Field(min_length=2, max_length=60)
+    phone: str = Field(pattern=r"^\+?[0-9]{10,15}$")
+
+
+def admit(request: Request, response: Response, company: Company, name: str) -> dict:
     response.set_cookie(
-        "fennvox_access",
-        access_token,
+        COOKIE,
+        access.issue(Admin(company.id, name)),
         httponly=True,
         samesite="strict",
-        secure=settings.origin.startswith("https://"),
-        max_age=3600,
+        secure=request.headers.get("origin", "").startswith("https://"),
+        max_age=LIFETIME,
         path="/",
     )
+    return {"name": name, "company": {"id": company.id, "name": company.name}}
+
+
+def slow_down(key: str) -> None:
+    if not limiter.allow(key):
+        raise HTTPException(429, "Too many attempts. Wait a minute, then try again")
+
+
+@app.post("/api/sign-up", dependencies=[Depends(local), Depends(same_origin)])
+async def sign_up(body: SignUpRequest, request: Request, response: Response) -> dict:
+    if not settings.allow_signup:
+        raise HTTPException(403, "New companies are closed on this server")
+    slow_down("sign-up")
+    password = await asyncio.to_thread(hash_password, body.password)
+    try:
+        company = await store.add_company(body.company, password)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    return admit(request, response, company, body.name)
+
+
+@app.post("/api/sign-in", dependencies=[Depends(local), Depends(same_origin)])
+async def sign_in(body: SignInRequest, request: Request, response: Response) -> dict:
+    key = f"sign-in:{name_key(body.company)}"
+    slow_down(key)
+    account = await store.account(body.company)
+    saved = account["password"] if account else None
+    if not await asyncio.to_thread(password_matches, body.password, saved) or not account:
+        raise HTTPException(400, "Wrong company name or password")
+    limiter.clear(key)
+    return admit(request, response, store.bind(account["id"], account["name"]), body.name)
+
+
+@app.post("/api/sign-out", dependencies=[Depends(local), Depends(same_origin)])
+async def sign_out(response: Response) -> dict:
+    response.delete_cookie(COOKIE, path="/")
     return {"ok": True}
 
 
-@app.get("/api/health", dependencies=[Depends(authorize)])
+@app.get("/api/me")
+async def me(found: SignedIn, company: Own) -> dict:
+    return {"name": found.name, "company": {"id": company.id, "name": company.name}}
+
+
+@app.get("/api/health", dependencies=[Depends(local)])
 async def health() -> dict:
+    """Public, so it says whether a call can start and nothing about the setup behind it."""
+    sarvam = settings.provider == "sarvam"
     return {
         "ready": models.ready and provider.configured,
-        "models_ready": models.ready,
-        "provider_ready": provider.configured,
-        "model_error": models.error,
-        "provider": settings.provider,
-        "model": settings.model,
-        "silence_ms": settings.silence_ms,
-        "active_sessions": len(active),
+        "busy": len(active) >= settings.max_sessions,
         "language": settings.language,
-        "languages": ["en-IN", "hi-IN", "hinglish"] if settings.provider == "sarvam" else ["en-IN"],
-        "speech_backend": "sarvam" if settings.provider == "sarvam" else "local",
-        "stt_model": settings.sarvam_stt_model if settings.provider == "sarvam" else "whisper",
-        "tts_model": settings.sarvam_tts_model if settings.provider == "sarvam" else "piper",
-        "endpointing": "energy threshold" if settings.provider == "sarvam" else "Silero VAD",
+        "languages": ["en-IN", "hi-IN", "hinglish"] if sarvam else ["en-IN"],
+        "speech_backend": "sarvam" if sarvam else "local",
     }
 
 
-@app.get("/api/usage", dependencies=[Depends(authorize)])
-async def usage(days: int = Query(default=30, ge=1, le=90)) -> dict:
-    return await store.usage_report(days)
+@app.get("/api/companies/{company_id}", dependencies=[Depends(local)])
+async def public_company(company: Linked) -> dict:
+    return {"name": company.name}
 
 
-@app.get("/api/permissions", dependencies=[Depends(authorize)])
-async def permissions() -> dict:
-    return await store.permissions()
+@app.get("/api/companies/{company_id}/board", dependencies=[Depends(local)])
+async def public_board(company: Linked) -> dict:
+    return await company.ticket_board()
 
 
-@app.patch("/api/permissions", dependencies=[Depends(authorize), Depends(same_origin)])
-async def update_permissions(change: PolicyUpdate) -> dict:
-    await store.update_permissions(change.rules)
-    return await store.permissions()
+@app.get("/api/board")
+async def board(company: Own) -> dict:
+    return await company.ticket_board(private=True)
 
 
-@app.get("/api/assets", dependencies=[Depends(authorize)])
-async def assets() -> list:
-    return await store.query("SELECT * FROM assets ORDER BY asset_id")
+@app.post("/api/tickets/{ticket_id}/done", dependencies=[Depends(same_origin)])
+async def finish_ticket(ticket_id: str, body: FinishRequest, by: SignedIn, company: Own) -> dict:
+    if not await company.finish_ticket(ticket_id, by.name, body.note):
+        raise HTTPException(409, "This ticket is already done or no longer exists")
+    return await company.ticket_board(private=True)
 
 
-@app.get("/api/agent-assets", dependencies=[Depends(authorize)])
-async def agent_assets() -> dict:
-    return {"assets": await store.agent_assets(), "builder_ready": bool(groq_key())}
+@app.post("/api/tickets/{ticket_id}/reopen", dependencies=[Depends(same_origin)])
+async def reopen_ticket(ticket_id: str, company: Own) -> dict:
+    if not await company.reopen_ticket(ticket_id):
+        raise HTTPException(409, "This machine already has an open ticket")
+    return await company.ticket_board(private=True)
 
 
-@app.post("/api/agent-assets/generate", dependencies=[Depends(authorize), Depends(same_origin)])
-async def generate_agent_asset(body: BuilderRequest) -> dict:
-    if not groq_key():
-        raise HTTPException(503, "Add GROQ_API_KEY to the server environment")
-    if authoring_lock.locked():
-        raise HTTPException(429, "An asset is already being generated")
+@app.get("/api/machines")
+async def machines(company: Own) -> list:
+    return await company.machines()
+
+
+@app.post("/api/machines", dependencies=[Depends(same_origin)])
+async def add_machine(body: MachineRequest, company: Own) -> list:
     try:
-        async with authoring_lock:
-            draft = await build_agent(
-                body.descriptions,
-                settings.asset_builder_model,
-                questions_history=body.questions_history,
-                base_profile=body.base_profile.model_dump() if body.base_profile else None,
-            )
-            return draft.model_dump()
-    except Exception as exc:
-        logger.warning("Agent authoring failed: %s", type(exc).__name__)
-        raise HTTPException(
-            502, f"Groq could not generate a valid draft ({type(exc).__name__})"
-        ) from None
-
-
-@app.post("/api/agent-assets", dependencies=[Depends(authorize), Depends(same_origin)])
-async def create_agent_asset(body: AgentProfile) -> dict:
-    try:
-        return await store.save_agent_asset(body.model_dump())
+        await company.add_machine(body.asset_id.upper(), body.name, body.location)
     except ValueError as exc:
-        raise HTTPException(400, str(exc)) from None
+        raise HTTPException(409, str(exc)) from None
+    return await company.machines()
 
 
-@app.patch("/api/agent-assets/{asset_id}", dependencies=[Depends(authorize), Depends(same_origin)])
-async def update_agent_asset(asset_id: str, body: AgentProfile) -> dict:
-    try:
-        return await store.save_agent_asset(body.model_dump(), asset_id)
-    except ValueError:
-        raise HTTPException(404, "Editable agent asset not found") from None
+@app.delete("/api/machines/{asset_id}", dependencies=[Depends(same_origin)])
+async def remove_machine(asset_id: str, company: Own) -> list:
+    if not await company.remove_machine(asset_id):
+        raise HTTPException(404, "This machine is already gone")
+    return await company.machines()
 
 
-@app.delete("/api/agent-assets/{asset_id}", dependencies=[Depends(authorize), Depends(same_origin)])
-async def delete_agent_asset(asset_id: str) -> dict:
-    if not await store.delete_agent_asset(asset_id):
-        raise HTTPException(404, "Deletable agent asset not found")
-    return {"deleted": asset_id}
+@app.get("/api/permissions")
+async def permissions(company: Own) -> dict:
+    return await company.permissions()
 
 
-@app.get("/api/sessions", dependencies=[Depends(authorize)])
-async def sessions() -> list:
-    return await store.session_records(100)
+@app.patch("/api/permissions", dependencies=[Depends(same_origin)])
+async def update_permissions(change: PolicyUpdate, company: Own) -> dict:
+    await company.update_permissions(change.rules)
+    return await company.permissions()
 
 
-@app.get("/api/sessions/{session_id}", dependencies=[Depends(authorize)])
-async def session_detail(session_id: str) -> dict:
-    result = await store.session_record(session_id)
+@app.get("/api/sessions")
+async def sessions(company: Own) -> list:
+    return await company.session_records(100)
+
+
+@app.get("/api/sessions/{session_id}")
+async def session_detail(session_id: str, company: Own) -> dict:
+    result = await company.session_record(session_id)
     if result is None:
-        raise HTTPException(404, "Session not found")
+        raise HTTPException(404, "Call not found")
     return result
-
-
-@app.get("/api/operations", dependencies=[Depends(authorize)])
-async def operations() -> dict:
-    return await store.operations_report()
-
-
-@app.get("/api/analytics", dependencies=[Depends(authorize)])
-async def analytics() -> dict:
-    events = await store.query("SELECT kind,data,at FROM events ORDER BY id DESC LIMIT 10000")
-    parsed = [(e["kind"], json.loads(e["data"])) for e in events]
-    turns = [data for kind, data in parsed if kind == "turn"]
-    tools = [data for kind, data in parsed if kind == "tool"]
-    count = await store.query("SELECT count(*) AS n FROM sessions")
-    tickets = await store.query("SELECT count(*) AS n FROM tickets")
-    today = datetime.now(UTC).date()
-    days = [(today - timedelta(days=index)).isoformat() for index in reversed(range(14))]
-    activity = Counter(
-        (event["at"][:10], json.loads(event["data"])["name"])
-        for event in events
-        if event["kind"] == "tool" and event["at"][:10] in days
-    )
-    daily_sessions = await store.query(
-        "SELECT substr(started,1,10) AS day,count(*) AS count FROM sessions "
-        "WHERE substr(started,1,10)>=? GROUP BY day ORDER BY day",
-        (days[0],),
-    )
-    return {
-        "conversations": count[0]["n"],
-        "tickets": tickets[0]["n"],
-        "interruptions": sum(kind == "interruption" for kind, _ in parsed),
-        "tokens": {
-            key: sum(t.get("tokens", {}).get(key, 0) for t in turns) for key in ("input", "output")
-        },
-        "turns": turns,
-        "activity_days": days,
-        "tool_activity": [
-            {"day": day, "name": name, "count": amount}
-            for (day, name), amount in sorted(activity.items())
-        ],
-        "daily_sessions": daily_sessions,
-        "tool_outcomes": {
-            "success": sum(bool(t["ok"]) for t in tools),
-            "failure": sum(not t["ok"] for t in tools),
-        },
-        "playback_stops": [d for k, d in parsed if k == "playback_stop"],
-        "state_time": {
-            state: sum(
-                data.get("ms", 0)
-                for kind, data in parsed
-                if kind == "state_interval" and data.get("state") == state
-            )
-            for state in (
-                "listening",
-                "transcribing",
-                "thinking",
-                "speaking",
-                "interrupted",
-                "error",
-            )
-        },
-        "permissions": await store.permissions(),
-        "window": "Most recent 10,000 events; lifetime conversation and ticket counts",
-    }
 
 
 @app.websocket("/ws")
 async def websocket(websocket: WebSocket) -> None:
     if (
-        websocket.headers.get("origin") != settings.origin
+        websocket.headers.get("origin") not in settings.origins
         or not websocket.client
         or websocket.client.host not in ("127.0.0.1", "::1", "testclient")
-        or not has_access(websocket.cookies)
         or len(active) >= settings.max_sessions
     ):
         await websocket.close(code=1008)
@@ -287,9 +302,7 @@ async def websocket(websocket: WebSocket) -> None:
     except Exception:
         logger.exception("Voice session could not start")
         with contextlib.suppress(Exception):
-            await websocket.send_json(
-                {"type": "error", "message": "The session could not start. Check the backend log."}
-            )
+            await websocket.send_json({"type": "error", "message": "The call could not start"})
             await websocket.close(code=1011)
     finally:
         active.discard(reservation)
@@ -298,7 +311,7 @@ async def websocket(websocket: WebSocket) -> None:
 async def run_session(websocket: WebSocket) -> None:
     if not models.ready or not provider.configured:
         await websocket.send_json(
-            {"type": "error", "message": models.error or "Configure provider API key first"}
+            {"type": "error", "message": "The helper is not set up yet", "code": "not_ready"}
         )
         await websocket.close(code=1013)
         return
@@ -314,13 +327,25 @@ async def run_session(websocket: WebSocket) -> None:
     ):
         await websocket.close(code=1008, reason="Unsupported session language")
         return
-    asset_id = websocket.query_params.get("agent_asset", "warehouse")
-    agent_asset = await store.agent_asset(asset_id) if len(asset_id) <= 64 else None
-    if agent_asset is None:
-        await websocket.close(code=1008, reason="Agent asset not found")
+    company = await store.company(websocket.query_params.get("company", ""))
+    if company is None:
+        await websocket.close(code=1008, reason="Unknown company")
+        return
+    try:
+        hello = await asyncio.wait_for(websocket.receive_text(), timeout=10)
+        caller = Caller.model_validate_json(hello[:1000])
+    except (ValidationError, TimeoutError, KeyError):
+        await send({"type": "error", "message": "Name and phone are needed", "code": "caller"})
+        await websocket.close(code=1008)
         return
     session = Session(
-        settings, store, models, provider, send, language=language, agent_asset=agent_asset
+        settings,
+        company,
+        models,
+        provider,
+        send,
+        language=language,
+        caller={"name": caller.name, "phone": caller.phone},
     )
     queue: asyncio.Queue[bytes | dict[str, Any]] = asyncio.Queue(maxsize=32)
     start = time.monotonic()
@@ -395,8 +420,9 @@ async def run_session(websocket: WebSocket) -> None:
             await send(
                 {
                     "type": "error",
+                    "code": "time_limit",
                     "message": f"This session reached its {minutes}-minute limit. "
-                    "Start a new one to continue; the transcript is in Session history.",
+                    "Start a new call to continue.",
                 }
             )
     except (WebSocketDisconnect, RuntimeError):

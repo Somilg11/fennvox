@@ -1,0 +1,279 @@
+"""Everything that belongs to one company: machines, tickets, calls and rules.
+
+Calls and dashboards are given a store already bound to their company, so no caller has to
+remember a filter and one company cannot reach the records of another.
+"""
+
+import json
+import sqlite3
+import uuid
+from typing import Any
+
+from .store import Store, now
+
+
+class Company(Store):
+    def __init__(self, path: str, company_id: str, name: str) -> None:
+        super().__init__(path)
+        self.id = company_id
+        self.name = name
+
+    async def machines(self) -> list[dict[str, Any]]:
+        return await self.query(
+            "SELECT asset_id,name,location FROM machines WHERE company_id=? ORDER BY asset_id",
+            (self.id,),
+        )
+
+    async def add_machine(self, asset_id: str, name: str, location: str) -> None:
+        from .tools import asset_key
+
+        machines = await self.machines()
+        if len(machines) >= 500:
+            raise ValueError("A company can have up to 500 machines")
+        # A caller cannot say the difference between CV-04 and CV 04.
+        if any(asset_key(machine["asset_id"]) == asset_key(asset_id) for machine in machines):
+            raise ValueError("A machine with this ID already exists")
+        await self.execute(
+            "INSERT INTO machines VALUES (?,?,?,?)", (self.id, asset_id, name, location)
+        )
+
+    async def remove_machine(self, asset_id: str) -> bool:
+        """Its past tickets stay on the board, under the machine ID."""
+        return bool(
+            await self.execute(
+                "DELETE FROM machines WHERE company_id=? AND asset_id=?", (self.id, asset_id)
+            )
+        )
+
+    async def start_call(self, session: str, provider: str, model: str, caller: dict) -> None:
+        await self.execute(
+            "INSERT INTO sessions(id,started,provider,model,company_id,caller_name,caller_phone) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (session, now(), provider, model, self.id, caller.get("name"), caller.get("phone")),
+        )
+
+    async def tickets(self) -> list[dict[str, Any]]:
+        return await self.query(
+            "SELECT * FROM tickets WHERE company_id=? ORDER BY created", (self.id,)
+        )
+
+    async def open_ticket(self, asset_id: str) -> dict[str, Any] | None:
+        """Without the phone number: a different caller hears about this ticket."""
+        rows = await self.query(
+            "SELECT id,asset_id,issue,urgency,created,status,raised_by FROM tickets "
+            "WHERE company_id=? AND asset_id=? AND status='open'",
+            (self.id, asset_id),
+        )
+        return rows[0] if rows else None
+
+    async def session_records(self, limit: int = 100) -> list[dict]:
+        from .session_records import summarize_session
+
+        sessions = await self.query(
+            "SELECT * FROM sessions WHERE company_id=? ORDER BY started DESC LIMIT ?",
+            (self.id, limit),
+        )
+        if not sessions:
+            return []
+        ids = tuple(session["id"] for session in sessions)
+        placeholders = ",".join("?" for _ in ids)
+        events = await self.query(
+            f"SELECT * FROM events WHERE session_id IN ({placeholders}) ORDER BY id", ids
+        )
+        drafts = await self.query(
+            f"SELECT * FROM drafts WHERE session_id IN ({placeholders}) ORDER BY rowid", ids
+        )
+        tickets = await self.tickets()
+        assets = await self.machines()
+        session_events: dict[str, list[dict]] = {}
+        for event in events:
+            session_events.setdefault(event["session_id"], []).append(
+                {**event, "data": json.loads(event["data"])}
+            )
+        return [
+            summarize_session(
+                session,
+                session_events.get(session["id"], []),
+                [draft for draft in drafts if draft["session_id"] == session["id"]],
+                tickets,
+                assets,
+            )
+            for session in sessions
+        ]
+
+    async def session_record(self, session_id: str) -> dict | None:
+        from .session_records import summarize_session
+
+        sessions = await self.query(
+            "SELECT * FROM sessions WHERE id=? AND company_id=?", (session_id, self.id)
+        )
+        if not sessions:
+            return None
+        events = await self.query(
+            "SELECT * FROM events WHERE session_id=? ORDER BY id LIMIT 2000", (session_id,)
+        )
+        events = [{**event, "data": json.loads(event["data"])} for event in events]
+        drafts = await self.query(
+            "SELECT * FROM drafts WHERE session_id=? ORDER BY rowid", (session_id,)
+        )
+        tickets = await self.tickets()
+        assets = await self.machines()
+        return {
+            "session": summarize_session(sessions[0], events, drafts, tickets, assets),
+            "events": events,
+            "event_limit": 2000,
+        }
+
+    async def ticket_board(self, private: bool = False) -> dict:
+        """The public board shows the work and who raised it. Phone numbers are for admins."""
+        fields = (
+            "SELECT t.id,t.asset_id,m.name AS asset_name,m.location,t.issue,t.urgency,t.created,"
+            f"t.status,t.done_at,t.done_by,t.done_note,t.raised_by"
+            f"{',t.raised_phone' if private else ''} FROM tickets t "
+            "LEFT JOIN machines m ON m.company_id=t.company_id AND m.asset_id=t.asset_id "
+            "WHERE t.company_id=? AND "
+        )
+        return {
+            "company": self.name,
+            "open": await self.query(
+                fields + "t.status='open' ORDER BY CASE t.urgency WHEN 'critical' THEN 0 "
+                "WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,t.created",
+                (self.id,),
+            ),
+            "done": await self.query(
+                fields + "t.status='done' ORDER BY t.done_at DESC LIMIT 50", (self.id,)
+            ),
+        }
+
+    async def finish_ticket(self, ticket_id: str, by: str, note: str) -> bool:
+        """False when the ticket is unknown or someone already finished it."""
+        return bool(
+            await self.execute(
+                "UPDATE tickets SET status='done',done_at=?,done_by=?,done_note=? "
+                "WHERE company_id=? AND id=? AND status='open'",
+                (now(), by, note or None, self.id, ticket_id),
+            )
+        )
+
+    async def reopen_ticket(self, ticket_id: str) -> bool:
+        """False when it is not finished, or the machine already has a newer open ticket."""
+        try:
+            return bool(
+                await self.execute(
+                    "UPDATE tickets SET status='open',done_at=NULL,done_by=NULL,done_note=NULL "
+                    "WHERE company_id=? AND id=? AND status='done'",
+                    (self.id, ticket_id),
+                )
+            )
+        except sqlite3.IntegrityError:
+            return False
+
+    async def create(self, session: str, draft_id: str, confirmed: bool) -> dict:
+        if not confirmed:
+            raise ValueError("Explicit confirmation is required")
+        async with self.connect() as db:
+            await db.execute("BEGIN IMMEDIATE")
+            policy = await db.execute(
+                "SELECT enabled FROM rules WHERE company_id=? AND name='create_ticket'", (self.id,)
+            )
+            enabled = await policy.fetchone()
+            if not enabled or not enabled["enabled"]:
+                raise ValueError("Ticket creation is disabled by local policy")
+            cursor = await db.execute(
+                "SELECT * FROM drafts WHERE id=? AND session_id=? AND presented=1",
+                (draft_id, session),
+            )
+            draft = await cursor.fetchone()
+            if not draft:
+                raise ValueError("Draft must belong to this session and be presented first")
+            cursor = await db.execute(
+                "SELECT * FROM tickets WHERE company_id=? "
+                "AND (draft_id=? OR (asset_id=? AND status='open'))",
+                (self.id, draft_id, draft["asset_id"]),
+            )
+            existing = await cursor.fetchone()
+            if existing:
+                await db.commit()
+                return {**dict(existing), "duplicate": True}
+            cursor = await db.execute(
+                "SELECT caller_name,caller_phone FROM sessions WHERE id=?", (session,)
+            )
+            caller = await cursor.fetchone()
+            ticket = {
+                "id": f"MT-{uuid.uuid4().hex[:8].upper()}",
+                "company_id": self.id,
+                "draft_id": draft_id,
+                "asset_id": draft["asset_id"],
+                "issue": draft["issue"],
+                "urgency": draft["urgency"],
+                "fingerprint": draft["fingerprint"],
+                "created": now(),
+                "raised_by": caller["caller_name"] if caller else None,
+                "raised_phone": caller["caller_phone"] if caller else None,
+            }
+            await db.execute(
+                f"INSERT INTO tickets({','.join(ticket)}) VALUES ({','.join('?' * len(ticket))})",
+                tuple(ticket.values()),
+            )
+            await db.commit()
+            return {**ticket, "status": "open", "duplicate": False}
+
+    async def tool_allowed(self, name: str) -> bool:
+        rows = await self.query(
+            "SELECT enabled FROM rules WHERE company_id=? AND name=?", (self.id, name)
+        )
+        return bool(rows and rows[0]["enabled"])
+
+    async def permissions(self) -> dict:
+        from .policy import TOOL_POLICY
+
+        rows = await self.query("SELECT * FROM rules WHERE company_id=? ORDER BY name", (self.id,))
+        audit = await self.query(
+            "SELECT id,at,changes FROM policy_audit WHERE company_id=? ORDER BY id DESC LIMIT 20",
+            (self.id,),
+        )
+        return {
+            "confirmation_required": True,
+            "rules": [
+                {
+                    **TOOL_POLICY[row["name"]],
+                    "name": row["name"],
+                    "enabled": bool(row["enabled"]),
+                    "updated": row["updated"],
+                }
+                for row in rows
+            ],
+            "audit": [{**row, "changes": json.loads(row["changes"])} for row in audit],
+        }
+
+    async def update_permissions(self, rules: dict) -> None:
+        from .policy import TOOL_POLICY
+
+        if not rules or any(
+            name not in TOOL_POLICY or type(enabled) is not bool for name, enabled in rules.items()
+        ):
+            raise ValueError("Invalid tool policy")
+        async with self.connect() as db:
+            await db.execute("BEGIN IMMEDIATE")
+            cursor = await db.execute(
+                "SELECT name,enabled FROM rules WHERE company_id=?", (self.id,)
+            )
+            previous = {row["name"]: bool(row["enabled"]) for row in await cursor.fetchall()}
+            changes = {
+                name: {"before": previous[name], "after": enabled}
+                for name, enabled in rules.items()
+                if previous[name] != enabled
+            }
+            if changes:
+                await db.executemany(
+                    "UPDATE rules SET enabled=?,updated=? WHERE company_id=? AND name=?",
+                    [
+                        (int(change["after"]), now(), self.id, name)
+                        for name, change in changes.items()
+                    ],
+                )
+                await db.execute(
+                    "INSERT INTO policy_audit(at,changes,company_id) VALUES (?,?,?)",
+                    (now(), json.dumps(changes), self.id),
+                )
+            await db.commit()

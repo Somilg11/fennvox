@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .store import Store
+from .company import Company
 
 
 class Arguments(BaseModel):
@@ -45,8 +45,8 @@ MODELS: dict[str, type[Arguments]] = {
     "create_ticket": Create,
 }
 DESCRIPTIONS = {
-    "lookup_equipment": "Find synthetic equipment by ID or partial name. Never invent assets.",
-    "list_existing_tickets": "List already created maintenance tickets for a verified asset ID.",
+    "lookup_equipment": "Find a machine by ID or partial name. Never invent assets.",
+    "list_existing_tickets": "List open maintenance tickets for a verified asset ID.",
     "draft_ticket": "Draft only after the user provides asset, specific issue and urgency.",
     "create_ticket": "Create a presented draft after explicit user confirmation. Server guarded.",
 }
@@ -86,7 +86,7 @@ QUESTIONS = {
     "asset": "Which equipment needs attention? Please give its asset ID or name.",
     "issue": "What is happening with the equipment? Describe the fault you noticed.",
     "urgency": "How urgent is this issue: low, normal, high, or critical?",
-    "confirmation": "Please review the proposed ticket. Say confirm ticket or use Confirm ticket.",
+    "confirmation": "Please check the ticket. If it is right, say yes.",
     "clarify": "I can look up equipment and draft a maintenance ticket. What needs attention?",
 }
 
@@ -131,7 +131,7 @@ class PolicyBlocked(ValueError):
 
 
 class Tools:
-    def __init__(self, store: Store, session: str) -> None:
+    def __init__(self, store: Company, session: str) -> None:
         self.store, self.session = store, session
         self.verified: set[str] = set()
         self.current_asset: str | None = None
@@ -147,7 +147,7 @@ class Tools:
         if name == "lookup_equipment":
             self.current_asset = None
             self.active_draft = self.confirmed = None
-            assets = await self.store.query("SELECT * FROM assets ORDER BY asset_id")
+            assets = await self.store.machines()
             query_value = args["asset_id"] or args["name"]
             explicit = explicit_asset_ids(query_value, assets)
             if explicit:
@@ -176,19 +176,13 @@ class Tools:
                 raise ValueError("Look up and verify the current equipment first")
             args["asset_id"] = canonical
         if name == "list_existing_tickets":
-            return {
-                "tickets": await self.store.query(
-                    "SELECT * FROM tickets WHERE asset_id=? ORDER BY created DESC LIMIT 20",
-                    (args["asset_id"],),
-                )
-            }
+            existing = await self.store.open_ticket(args["asset_id"])
+            return {"tickets": [existing] if existing else []}
         if name == "draft_ticket":
             # One open ticket per asset prevents paraphrased duplicates as well as exact repeats.
-            existing = await self.store.query(
-                "SELECT * FROM tickets WHERE asset_id=?", (args["asset_id"],)
-            )
+            existing = await self.store.open_ticket(args["asset_id"])
             if existing:
-                return {"existing_ticket": existing[0]}
+                return {"existing_ticket": existing}
             issue = re.sub(r"\s+", " ", args["issue"].casefold()).strip(" .!?")
             fingerprint = hashlib.sha256(f"{args['asset_id']}:{issue}".encode()).hexdigest()
             draft_id = str(uuid.uuid4())
@@ -233,16 +227,14 @@ def speech_for(name: str, result: dict) -> str:
         if not assets:
             return "I could not find that equipment. Please check the asset ID or name."
         return " ".join(
-            f"{a['name']}, asset {a['asset_id']}, is at {a['location']}. "
-            f"Its recorded status is {a['status']}."
-            for a in assets
+            f"{a['name']}, asset {a['asset_id']}, is at {a['location']}." for a in assets
         )
     if name == "list_existing_tickets":
         tickets = result["tickets"]
         return (
-            f"There are {len(tickets)} existing tickets for this asset."
+            f"Ticket {tickets[0]['id']} is already open for this machine, so I will not add one."
             if tickets
-            else "There are no existing tickets for this asset."
+            else "There are no open tickets for this machine."
         )
     if "existing_ticket" in result:
         return (
@@ -253,7 +245,7 @@ def speech_for(name: str, result: dict) -> str:
         d = result["draft"]
         return (
             f"I drafted a {d['reported_urgency']} urgency ticket for {d['asset_id']}. "
-            f"Issue: {d['issue']}. Say confirm ticket to create it, or review it on screen."
+            f"Issue: {d['issue']}. Is that right? Say yes to send it."
         )
     t = result["ticket"]
     return (

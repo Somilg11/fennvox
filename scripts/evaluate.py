@@ -44,6 +44,7 @@ async def scripted_tasks() -> dict:
     with tempfile.TemporaryDirectory() as temp:
         store = Store(str(Path(temp) / "evaluation.sqlite3"))
         await store.initialize()
+        store = await store.add_company("Evaluation", "")
         tools = Tools(store, "eval")
         outcomes = {}
         equipment = await tools.run("lookup_equipment", {"asset_id": "CV-04"})
