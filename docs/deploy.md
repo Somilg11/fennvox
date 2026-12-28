@@ -45,7 +45,7 @@ For a public demo, skip step 5: set `FENNVOX_DEMO_MODE=true` and `FENNVOX_DEVELO
 
 The call limit counts per network address, which only the host knows. Railway names `X-Real-IP` and Fly.io `Fly-Client-IP` (set `fly-client-ip`). For Render, look it up first. Without the header all visitors share one allowance.
 
-The hosts do not say clearly whether a visitor can fake these headers, so test it once after you deploy. The check opens a few silent calls that each claim another address. It uses no speech credits, but your connection then waits an hour:
+The hosts do not say clearly whether a visitor can fake these headers, so test it once after you deploy. The check opens a few silent calls that each claim another address. It uses next to no speech credits, but your connection then waits an hour:
 
 ```bash
 .venv/bin/python scripts/check_call_limit.py https://your-app.example your-call-link

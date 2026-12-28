@@ -78,9 +78,11 @@ class Models:
         except Exception as exc:
             self.error = f"Voice models unavailable ({type(exc).__name__}). Run model setup."
 
-    async def transcribe(self, audio: np.ndarray, language: str = "en-IN") -> str:
+    async def transcribe(
+        self, audio: np.ndarray, language: str = "en-IN", terms: list[str] | None = None
+    ) -> str:
         if self.speech:
-            return await self.speech.transcribe(audio, language)
+            return await self.speech.transcribe(audio, language, terms)
 
         def run() -> str:
             segments, _ = self.whisper.transcribe(

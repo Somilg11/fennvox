@@ -17,7 +17,7 @@ import numpy as np
 from .audio import Endpoint, PCMProtocol
 from .company import Company
 from .config import Settings
-from .language import NO_NOTES, question, result_speech
+from .language import GREETINGS, NO_NOTES, question, result_speech
 from .machine_details import usable
 from .metering import TurnMeter
 from .models import Models, VADState
@@ -33,6 +33,7 @@ from .tools import (
     name_key,
     named_assets,
     saved_names,
+    spoken_terms,
 )
 
 logger = logging.getLogger("fennvox.engine")
@@ -78,6 +79,10 @@ def tool_message(call_id: str, name: str, arguments: dict[str, Any]) -> dict[str
         "content": None,
         "tool_calls": [{"id": call_id, "type": "function", "function": function}],
     }
+
+
+# The greeting never changes, so each language is synthesized once and then costs nothing.
+greeting_sounds: dict[tuple[str, str, str], tuple[bytes, int]] = {}
 
 
 def plain_words(text: str) -> str:
@@ -133,6 +138,7 @@ class Session:
         self.meter_tasks: set[asyncio.Task] = set()
         # Speech whose words are not known yet. A caller who goes on talking must not lose it.
         self.unheard: np.ndarray | None = None
+        self.greeting = False
 
     @staticmethod
     def trim_history(history: list[dict[str, Any]]) -> None:
@@ -182,6 +188,32 @@ class Session:
         )
         await self.status("listening")
 
+    async def greet(self) -> None:
+        """Say that the call is connected: a worker holds the phone to the ear, not in view."""
+        self.greeting = True
+        self.task = asyncio.create_task(self.say_greeting(self.response_id))
+
+    async def say_greeting(self, rid: int) -> None:
+        text = GREETINGS[self.language]
+        key = (self.settings.provider, self.settings.sarvam_speaker, self.language)
+        try:
+            await self.emit("transcript", role="assistant", text=text, final=True)
+            await self.store.event(self.id, "transcript", {"role": "assistant", "text": text})
+            if key not in greeting_sounds:
+                greeting_sounds[key] = await self.synthesize(text)
+            if self.current(rid):
+                await self.play(rid, *greeting_sounds[key])
+                while self.pending:
+                    await asyncio.wait_for(next(iter(self.pending.values())).wait(), 15)
+        except Exception as exc:
+            # The call works without it, and the page has already played its own sound.
+            logger.warning("The greeting failed: %s", type(exc).__name__)
+            self.pending.clear()
+        finally:
+            self.greeting = False
+        if self.current(rid):
+            await self.status("listening")
+
     async def interrupt(self) -> None:
         busy = self.task is not None and not self.task.done()
         self.response_id += 1
@@ -205,7 +237,8 @@ class Session:
         probability = await self.models.probability(self.vad, frame)
         was_active = self.endpoint.active
         started, utterance = self.endpoint.push(frame, probability)
-        if started:
+        # Noise must not cut the greeting short, but words spoken over it still count.
+        if started and not self.greeting:
             await self.interrupt()
             await self.status("listening")
         if self.unheard is not None and (started or was_active) and not self.endpoint.active:
@@ -238,14 +271,7 @@ class Session:
                 return
             start = time.perf_counter()
             try:
-                pcm, rate = await asyncio.wait_for(
-                    (
-                        self.models.synthesize(sentence, self.language)
-                        if self.settings.provider == "sarvam"
-                        else self.models.synthesize(sentence)
-                    ),
-                    timeout=20,
-                )
+                pcm, rate = await self.synthesize(sentence)
             finally:
                 metrics["tts_ms"] = metrics.get("tts_ms", 0) + (time.perf_counter() - start) * 1000
             metrics["audio_output_seconds"] = metrics.get("audio_output_seconds", 0) + len(pcm) / (
@@ -253,21 +279,34 @@ class Session:
             )
             if not self.current(rid):
                 return
-            # Chunking caps messages at ~43 KiB and limits scheduled playback to four chunks.
-            for offset in range(0, len(pcm), 32000):
-                while len(self.pending) >= 4:
-                    await asyncio.wait_for(next(iter(self.pending.values())).wait(), 15)
-                if not self.current(rid):
-                    return
-                chunk_id = self.sequence + 1
-                self.pending[chunk_id] = asyncio.Event()
-                await self.status("speaking")
-                await self.emit(
-                    "audio",
-                    chunk_id=chunk_id,
-                    sample_rate=rate,
-                    pcm=base64.b64encode(pcm[offset : offset + 32000]).decode(),
-                )
+            await self.play(rid, pcm, rate)
+
+    async def synthesize(self, text: str) -> tuple[bytes, int]:
+        return await asyncio.wait_for(
+            (
+                self.models.synthesize(text, self.language)
+                if self.settings.provider == "sarvam"
+                else self.models.synthesize(text)
+            ),
+            timeout=20,
+        )
+
+    async def play(self, rid: int, pcm: bytes, rate: int) -> None:
+        # Chunking caps messages at ~43 KiB and limits scheduled playback to four chunks.
+        for offset in range(0, len(pcm), 32000):
+            while len(self.pending) >= 4:
+                await asyncio.wait_for(next(iter(self.pending.values())).wait(), 15)
+            if not self.current(rid):
+                return
+            chunk_id = self.sequence + 1
+            self.pending[chunk_id] = asyncio.Event()
+            await self.status("speaking")
+            await self.emit(
+                "audio",
+                chunk_id=chunk_id,
+                sample_rate=rate,
+                pcm=base64.b64encode(pcm[offset : offset + 32000]).decode(),
+            )
 
     async def turn(
         self, rid: int, audio: np.ndarray | None = None, text: str = "", draft_id: str | None = None
@@ -285,10 +324,11 @@ class Session:
             async with asyncio.timeout(90):
                 if audio is not None:
                     await self.status("transcribing")
+                    terms = spoken_terms(await self.store.machines())
                     start = time.perf_counter()
                     try:
                         text = await (
-                            self.models.transcribe(audio, self.language)
+                            self.models.transcribe(audio, self.language, terms)
                             if self.settings.provider == "sarvam"
                             else self.models.transcribe(audio)
                         )

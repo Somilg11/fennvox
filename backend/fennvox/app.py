@@ -736,6 +736,7 @@ async def converse(
     close_code = 1000
     try:
         await session.start()
+        await session.greet()
         tasks = [asyncio.create_task(receive()), asyncio.create_task(consume())]
         done, _ = await asyncio.wait(tasks, timeout=allowed, return_when=asyncio.FIRST_COMPLETED)
         for task in done:

@@ -1,7 +1,7 @@
 """Check on a deployed site that nobody can escape the call limit by faking an address.
 
 Opens a few calls without speaking, each claiming a different address, and expects the site to
-refuse one of them. It uses no speech credits, but this connection then has to wait an hour.
+refuse one of them. It uses next to no speech credits, but this connection then has to wait an hour.
 
     python scripts/check_call_limit.py https://your-app.example your-call-link
 """

@@ -52,6 +52,22 @@ export type EngineHealth = Health & {
 export async function api<T>(path: string, options?: ApiOptions): Promise<T> {
   return request(path, options) as Promise<T>;
 }
+/** Two rising notes at once, so a caller knows the line is open before the greeting arrives. */
+function connectedSound(audio: AudioContext, output: AudioNode) {
+  navigator.vibrate?.(60);
+  [660, 880].forEach((pitch, index) => {
+    const at = audio.currentTime + 0.02 + index * 0.13;
+    const note = audio.createOscillator();
+    const volume = audio.createGain();
+    note.frequency.value = pitch;
+    volume.gain.setValueAtTime(0, at);
+    volume.gain.linearRampToValueAtTime(0.18, at + 0.015);
+    volume.gain.exponentialRampToValueAtTime(0.001, at + 0.16);
+    note.connect(volume).connect(output);
+    note.start(at);
+    note.stop(at + 0.18);
+  });
+}
 export function useVoice() {
   const attempt = useRef(0);
   const [language, setLanguage] = useState<string | null>(null);
@@ -222,6 +238,7 @@ export function useVoice() {
         if (message.type === "ready") {
           ready = true;
           clearTimeout(connectTimeout);
+          connectedSound(audio, output);
           heartbeat.current = setInterval(() => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" })); }, 10000);
           setConnected(true);
           setSessionId(message.session_id);

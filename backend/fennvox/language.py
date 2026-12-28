@@ -10,6 +10,11 @@ HINDI_QUESTIONS = {
     "clarify": "मैं उपकरण खोज सकता हूँ और रखरखाव टिकट का ड्राफ्ट बना सकता हूँ। क्या समस्या है?",
 }
 
+GREETINGS = {
+    "en-IN": "Hello, you are connected to Fennvox. Which machine has a problem?",
+    "hi-IN": "नमस्ते, आप Fennvox से जुड़ गए हैं। किस मशीन में दिक्कत है?",
+    "hinglish": "Namaste, aap Fennvox se connect ho gaye hain. Kis machine mein dikkat hai?",
+}
 NO_NOTES = {
     "en-IN": "I have no notes about that for this machine. Please ask your supervisor.",
     "hi-IN": "इस मशीन के बारे में यह जानकारी मेरे पास नहीं है। अपने सुपरवाइज़र से पूछिए।",

@@ -81,7 +81,6 @@ async def test_hosted_mode_no_local_weights(monkeypatch):
     models.load()
     assert models.ready and models.whisper is None and models.piper is None
     assert EnergyVAD().probability(np.zeros(512)) == 0
-    assert EnergyVAD().probability(np.ones(512) * 0.2) > 0.6
     await models.speech.client.aclose()
     models.close()
 

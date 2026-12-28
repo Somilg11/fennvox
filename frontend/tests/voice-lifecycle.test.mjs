@@ -15,7 +15,10 @@ function harness(getUserMedia, health = {}) {
     async close() { this.closed = true; }
     createAnalyser() { return { connect() {} }; }
     createMediaStreamSource() { return { connect() {} }; }
-    createGain() { return { gain: {}, connect() {} }; }
+    currentTime = 0;
+    notes = 0;
+    createGain() { return { gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
+    createOscillator() { this.notes += 1; return { frequency: {}, connect: next => next, start() {}, stop() {} }; }
     audioWorklet = { addModule: async () => {} };
   }
   class Socket {
@@ -66,6 +69,16 @@ test('a call introduces the caller in its first message, never in the address', 
   assert.equal(h.intervals.size,0);
   assert.ok(h.contexts[0].closed);
 });
+
+test('the caller hears a sound when the call connects, not before', async()=>{
+  const h=harness(media);
+  await h.voice.start('acme-1',caller);
+  assert.equal(h.contexts[0].notes,0);
+  h.sockets[0].onopen();
+  h.sockets[0].onmessage({data:JSON.stringify({type:'ready',event_seq:1,session_id:'s'})});
+  assert.equal(h.contexts[0].notes,2);
+});
+
 
 test('busy lines are explained before the microphone is requested', async()=>{
   const h=harness(()=>{throw Error('microphone must not be requested');},{busy:true});

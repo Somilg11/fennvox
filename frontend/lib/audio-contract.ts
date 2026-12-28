@@ -309,7 +309,7 @@ export const AUDIO_CONTRACT: AudioContractEntry[] = [
     value: "32 ms windows",
     source: "backend/fennvox/audio.py · Endpoint",
     signature:
-      "start threshold: 0.6\ncontinuation threshold: 0.4\ndefault pre-roll: 256 ms\ndefault end silence: 1000 ms\ndefault maximum utterance: 20000 ms",
+      "start threshold: 0.6\ncontinuation threshold: 0.4\ndefault pre-roll: 576 ms\ndefault end silence: 1000 ms\ndefault maximum utterance: 20000 ms",
     rules: [
       "Silence and maximum-duration bounds round up to complete 32 ms frames.",
       "At least three voiced frames are required for a completed utterance.",

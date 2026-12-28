@@ -170,6 +170,14 @@ def saved_names(row: dict) -> list[str]:
     return [key for key in map(name_key, names) if key]
 
 
+def spoken_terms(assets: list[dict]) -> list[str]:
+    """What callers call these machines, for speech recognition. Names come before other names."""
+    names = [row["name"] for row in assets]
+    names += [name for row in assets for name in row["details"].get("other_names", [])]
+    names += [row["asset_id"] for row in assets]
+    return list(dict.fromkeys(name for name in names if 2 <= len(name) <= 64))
+
+
 def named_assets(text: str, assets: list[dict]) -> list[str]:
     """Machines whose complete saved name the caller said, without fuzzy matching."""
     spoken = f" {name_key(text)} "

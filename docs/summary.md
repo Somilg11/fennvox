@@ -63,6 +63,8 @@ A start probability of at least 0.6 begins an utterance. A continuation threshol
 
 At least three voiced frames are needed for a completed utterance. This suppresses very short noise transcripts, but a single confident frame still stops playback immediately. That is a deliberate latency-versus-false-interruption tradeoff. The endpoint ends after configured silence or the maximum frame count. A maximum duration prevents a stuck microphone or continuous background noise from producing an unlimited transcription allocation.
 
+Hosted speech uses a detector that learns the background noise, because a fixed loudness never hears the end of speech beside a running machine. In simulated machine, fan and press noise it found whole sentences at 5 dB above the noise; at equal loudness it misses parts, and short answers go first. Machine names are sent to Saaras as key terms.
+
 The default silence is 1000 ms. At 640 ms, real callers who paused were cut into several turns. The longer wait adds noticeable turn latency. Lower values make the agent feel faster but split pauses inside a technician's sentence. Higher values preserve phrasing but make turn-taking sluggish. There is no universally optimal value; the live check should measure premature cutoffs alongside first-audio percentiles.
 
 ## Async orchestration and cancellation
