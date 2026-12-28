@@ -62,7 +62,7 @@ def result_speech(name: str, result: dict, language: str) -> str:
         d = result["draft"]
         return (
             f"एसेट {d['asset_id']} के लिए {d['reported_urgency']} प्राथमिकता का ड्राफ्ट तैयार है। "
-            f"समस्या: {d['issue']}। सही है तो हाँ बोलिए।"
+            f"समस्या: {d['issue'].rstrip(' .।')}। सही है तो हाँ बोलिए।"
         )
     t = result["ticket"]
     if t["duplicate"]:

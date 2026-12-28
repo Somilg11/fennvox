@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     client_ip_header: str = "x-real-ip"
     # Shows the playground, agents, analytics, usage and architecture to signed-in admins.
     developer_mode: bool = False
-    silence_ms: int = Field(default=640, ge=160, le=2000)
+    silence_ms: int = Field(default=1000, ge=160, le=2000)
     pre_roll_ms: int = Field(default=256, ge=32, le=1000)
     max_utterance_ms: int = Field(default=20000, ge=1000, le=30000)
     max_sessions: int = Field(default=4, ge=1, le=20)

@@ -31,6 +31,9 @@ def known_settings(monkeypatch):
     """Never depend on the developer's own configuration."""
     from fennvox import app
 
+    monkeypatch.setenv("FENNVOX_SILENCE_MS", "640")
+    monkeypatch.setattr(app.settings, "silence_ms", 640)
+    monkeypatch.setattr(app.settings, "calls_per_visitor", 5)
     monkeypatch.setattr(app.settings, "allow_signup", True)
     monkeypatch.setattr(app.settings, "developer_mode", True)
     monkeypatch.setattr(app.settings, "demo_mode", False)

@@ -143,6 +143,49 @@ def explicit_asset_ids(text: str, assets: list[dict]) -> list[str]:
     )
 
 
+SPOKEN = {
+    word: str(number)
+    for number, word in enumerate(
+        "zero one two three four five six seven eight nine ten eleven twelve".split()
+    )
+}
+
+
+def name_key(value: str) -> str:
+    """Compare spoken names word by word. "Machine 2" and "machine 02" sound the same."""
+    text = unicodedata.normalize("NFKC", value).casefold()
+    text = "".join(str(unicodedata.decimal(ch)) if ch.isdecimal() else ch for ch in text)
+    words = re.findall(r"[^\s\-_/.,;:!?।'’\"“”()]+", text)
+    words = [str(int(word)) if word.isdecimal() else SPOKEN.get(word, word) for word in words]
+    # "Zero three" is how people read 03 aloud.
+    return " ".join(
+        word
+        for word, after in zip(words, [*words[1:], ""], strict=True)
+        if not (word == "0" and after.isdecimal())
+    )
+
+
+def saved_names(row: dict) -> list[str]:
+    names = (row["name"], *row["details"].get("other_names", []))
+    return [key for key in map(name_key, names) if key]
+
+
+def named_assets(text: str, assets: list[dict]) -> list[str]:
+    """Machines whose complete saved name the caller said, without fuzzy matching."""
+    spoken = f" {name_key(text)} "
+    found = [
+        (key, row["asset_id"]) for row in assets for key in saved_names(row) if f" {key} " in spoken
+    ]
+    # "Filling machine 02" also contains "filling machine": the longer name wins.
+    return list(
+        dict.fromkeys(
+            asset
+            for key, asset in found
+            if not any(key != other and f" {key} " in f" {other} " for other, _ in found)
+        )
+    )
+
+
 class PolicyBlocked(ValueError):
     def __init__(self, name: str) -> None:
         self.tool = name
@@ -171,24 +214,25 @@ class Tools:
             explicit = explicit_asset_ids(query_value, assets)
             if explicit:
                 rows = [row for row in assets if row["asset_id"] in explicit]
-            elif args["asset_id"]:
+            else:
                 rows = [
                     row
                     for row in assets
-                    if asset_key(row["asset_id"]) == asset_key(args["asset_id"])
+                    if args["asset_id"]
+                    and asset_key(row["asset_id"]) == asset_key(args["asset_id"])
                 ]
-            else:
-                query = " ".join(args["name"].casefold().split())
-                names = {
-                    row["asset_id"]: [
-                        " ".join(name.casefold().split())
-                        for name in (row["name"], *row["details"].get("other_names", []))
-                    ]
-                    for row in assets
-                }
+            # Models also put a spoken name into the ID field, so an unknown ID is tried as a name.
+            query = name_key(args["name"] or args["asset_id"])
+            if not rows and query:
+                names = {row["asset_id"]: saved_names(row) for row in assets}
                 rows = (
                     [row for row in assets if query in names[row["asset_id"]]]
-                    or [row for row in assets if any(query in n for n in names[row["asset_id"]])]
+                    # Part of a name is enough only when it was given as a name.
+                    or [
+                        row
+                        for row in assets
+                        if args["name"] and any(query in n for n in names[row["asset_id"]])
+                    ]
                     # "The big belt near the dock" still contains the saved name "big belt".
                     or [
                         row
@@ -285,7 +329,7 @@ def speech_for(name: str, result: dict) -> str:
         d = result["draft"]
         return (
             f"I drafted a {d['reported_urgency']} urgency ticket for {d['asset_id']}. "
-            f"Issue: {d['issue']}. Is that right? Say yes to send it."
+            f"Issue: {d['issue'].rstrip(' .।')}. Is that right? Say yes to send it."
         )
     t = result["ticket"]
     return (

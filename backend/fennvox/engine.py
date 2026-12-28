@@ -24,7 +24,16 @@ from .models import Models, VADState
 from .provider import Provider, ToolCall
 from .sarvam import EnergyVAD
 from .store import now
-from .tools import QUESTIONS, PolicyBlocked, Tools, asset_key, explicit_asset_ids
+from .tools import (
+    QUESTIONS,
+    PolicyBlocked,
+    Tools,
+    asset_key,
+    explicit_asset_ids,
+    name_key,
+    named_assets,
+    saved_names,
+)
 
 logger = logging.getLogger("fennvox.engine")
 HOW_TO = re.compile(r"\bhow (?:do|to|can|should)\b|\bkaise\b|कैसे")
@@ -35,7 +44,29 @@ CONFIRM = re.compile(
     r"ticket bana(?: ?do|o)|टिकट बना(?: ?दो|ओ| दीजिए))[.!?। ]*$",
     re.I,
 )
+# Words that say nothing about a fault, next to a machine and an urgency.
+FILLER = frozenset(
+    "a an and at for i in is it its me my of on please s that the this to with "
+    "low normal high critical urgency priority severity asset machine ticket "
+    "hai hain ka ke ki ko mein se yeh है हैं का के की को में से यह और प्राथमिकता मशीन".split()
+)
+NUMBER = re.compile(
+    r"\d|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"ek|do|teen|char|chaar|paanch|panch|chhe|che|saat|aath|nau|das)\b|"
+    r"शून्य|ज़ीरो|जीरो|एक|दो|तीन|चार|पाँच|पांच|छह|छः|सात|आठ|नौ|दस|"
+    r"वन|टू|थ्री|फोर|फ़ोर|फाइव|सिक्स|सेवन|एट|नाइन"
+)
 PLAIN_YES = re.compile(rf"^{YES}[.!। ]*$", re.I)
+
+
+def tool_message(call_id: str, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """The history entry for a step that the server chose itself."""
+    function = {"name": name, "arguments": json.dumps(arguments)}
+    return {
+        "role": "assistant",
+        "content": None,
+        "tool_calls": [{"id": call_id, "type": "function", "function": function}],
+    }
 
 
 class Session:
@@ -236,14 +267,16 @@ class Session:
                     return
                 await self.emit("transcript", role="user", text=text, final=True)
                 await self.store.event(self.id, "transcript", {"role": "user", "text": text})
-                explicit_ids = explicit_asset_ids(text, await self.store.machines())
+                machines = await self.store.machines()
+                explicit_ids = explicit_asset_ids(text, machines)
+                named = explicit_ids or named_assets(text, machines)
                 # Naming a machine is a correction, not the answer to a question about this one.
                 answered = (
                     self.last_question == "detail"
                     and not explicit_ids
                     and not text.strip().endswith("?")
                 )
-                self.remember_report(text, detail=answered)
+                self.remember_report(text, detail=answered, machines=machines)
                 # A correction revokes the previous confirmation target; new facts need review.
                 if (
                     self.tools.active_draft
@@ -310,25 +343,12 @@ class Session:
                             next_call = None
                             call_id = str(uuid.uuid4())
                             call = {"id": call_id, "name": name, "arguments": arguments}
-                            message = {
-                                "role": "assistant",
-                                "content": None,
-                                "tool_calls": [
-                                    {
-                                        "id": call_id,
-                                        "type": "function",
-                                        "function": {
-                                            "name": name,
-                                            "arguments": json.dumps(arguments),
-                                        },
-                                    }
-                                ],
-                            }
+                            message = tool_message(call_id, name, arguments)
                         else:
                             start = time.perf_counter()
                             meter.metrics["llm_calls"] = meter.metrics.get("llm_calls", 0) + 1
                             try:
-                                call, message = await self.provider.decide(
+                                call, message = await self.decide(
                                     [
                                         *turn_history,
                                         {
@@ -349,7 +369,8 @@ class Session:
                                             ),
                                         },
                                     ],
-                                    meter.add_usage,
+                                    meter,
+                                    named,
                                 )
                             finally:
                                 meter.metrics["llm_ms"] = (
@@ -371,29 +392,16 @@ class Session:
                             call_id = call.get("id") or str(uuid.uuid4())
                             args = {"asset_id": explicit_ids[0]}
                             call = {"id": call_id, "name": "lookup_equipment", "arguments": args}
-                            message = {
-                                "role": "assistant",
-                                "content": None,
-                                "tool_calls": [
-                                    {
-                                        "id": call_id,
-                                        "type": "function",
-                                        "function": {
-                                            "name": "lookup_equipment",
-                                            "arguments": json.dumps(args),
-                                        },
-                                    }
-                                ],
-                            }
+                            message = tool_message(call_id, "lookup_equipment", args)
                         if unsaid and call["name"] != "answer_from_notes":
                             await self.speak(rid, unsaid)
                         unsaid = None
                         if call["name"] == "ask":
-                            args = call["arguments"]
-                            if set(args) != {"field"} or args["field"] not in QUESTIONS:
-                                raise ValueError("Invalid clarification")
-                            self.last_question = args["field"]
-                            answer = question(args["field"], self.language)
+                            field = call["arguments"].get("field")
+                            if field not in QUESTIONS:
+                                field = self.missing()
+                            self.last_question = field
+                            answer = question(field, self.language)
                             await self.speak(rid, answer)
                             turn_history.append({"role": "assistant", "content": answer})
                             break
@@ -439,6 +447,15 @@ class Session:
                             )
                             break
                         result = await self.execute_tool(call["name"], args)
+                        # The caller's own words count more than a name the model garbled.
+                        if (
+                            call["name"] == "lookup_equipment"
+                            and result.get("outcome") == "not_found"
+                            and len(named) == 1
+                        ):
+                            args = {"asset_id": named[0]}
+                            message = tool_message(call["id"], "lookup_equipment", args)
+                            result = await self.execute_tool("lookup_equipment", args)
                         seen[key] = result
                         turn_history.extend(
                             [
@@ -520,6 +537,8 @@ class Session:
             raise
         except Exception as exc:
             meter.outcome = "error"
+            # Only the kind of error: its text may hold a caller's words.
+            logger.warning("A reply failed: %s", type(exc).__name__)
             if self.current(rid):
                 for event in self.pending.values():
                     event.set()
@@ -563,6 +582,49 @@ class Session:
                     language=self.language,
                 )
                 await self.status("listening")
+
+    def missing(self) -> str:
+        """The next fact a ticket still needs."""
+        if not self.tools.current_asset:
+            return "asset"
+        if not self.intake_issue:
+            return "issue"
+        return "clarify" if self.intake_urgency else "urgency"
+
+    async def decide(
+        self, history: list[dict], meter: TurnMeter, named: list[str]
+    ) -> tuple[ToolCall, dict[str, Any]]:
+        """The model's next step. After two unusable replies the server picks a safe one."""
+        for _ in range(2):
+            try:
+                call, message = await self.provider.decide(history, meter.add_usage)
+            except ValueError as exc:
+                logger.warning("The model gave no usable step: %s", type(exc).__name__)
+                continue
+            if call["name"] != "lookup_equipment" or self.was_said(call["arguments"]):
+                return call, message
+            logger.warning("The model looked up a machine that nobody named")
+            break
+        name, arguments = "ask", {"field": self.missing()}
+        if not self.tools.current_asset and len(named) == 1:
+            name, arguments = "lookup_equipment", {"asset_id": named[0]}
+        elif self.tools.current_asset and self.intake_issue and self.intake_urgency:
+            name, arguments = "list_existing_tickets", {"asset_id": self.tools.current_asset}
+        call_id = str(uuid.uuid4())
+        safe: ToolCall = {"id": call_id, "name": name, "arguments": arguments}
+        return safe, tool_message(call_id, name, arguments)
+
+    def was_said(self, arguments: dict[str, Any]) -> bool:
+        """Refuse a machine number that the model made up: the caller must have said a number."""
+        wanted = arguments.get("asset_id") or arguments.get("name")
+        if not isinstance(wanted, str) or not wanted.strip():
+            return False
+        known = {asset_key(asset) for asset in self.tools.verified}
+        return (
+            not re.search(r"\d", wanted)
+            or asset_key(wanted) in known
+            or bool(NUMBER.search(" ".join(self.technician_reports).casefold()))
+        )
 
     async def current_machine(self) -> dict[str, Any] | None:
         machines = await self.store.machines()
@@ -609,7 +671,20 @@ class Session:
             elapsed = (time.perf_counter() - start) * 1000
             meter.metrics["llm_ms"] = meter.metrics.get("llm_ms", 0) + elapsed
 
-    def remember_report(self, text: str, detail: bool = False) -> None:
+    @staticmethod
+    def describes_fault(text: str, machines: list[dict]) -> bool:
+        """Whether anything is left to report besides the machine and the urgency."""
+        ignored = {
+            word
+            for row in machines
+            for name in (*saved_names(row), name_key(row["asset_id"]))
+            for word in name.split()
+        }
+        return len([w for w in name_key(text).split() if w not in FILLER | ignored]) >= 2
+
+    def remember_report(
+        self, text: str, detail: bool = False, machines: list[dict] | None = None
+    ) -> None:
         """Retain only technician text, never derive incident facts from tool output."""
         self.technician_reports = [*self.technician_reports[-3:], text[:1000]]
         lowered = text.casefold()
@@ -643,6 +718,13 @@ class Session:
             self.intake_urgency = None
         elif urgency:
             self.intake_urgency = urgency.group(1)
+            # A report with an urgency is about a fault, also in words the list above lacks.
+            if (
+                not self.intake_issue
+                and not HOW_TO.search(lowered)
+                and self.describes_fault(text, machines or [])
+            ):
+                self.intake_issue = text[:600]
         elif lowered.strip(" .!?") in {"low", "normal", "high", "critical"}:
             self.intake_urgency = lowered.strip(" .!?")
 
