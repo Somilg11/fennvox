@@ -56,6 +56,17 @@ NUMBER = re.compile(
     r"शून्य|ज़ीरो|जीरो|एक|दो|तीन|चार|पाँच|पांच|छह|छः|सात|आठ|नौ|दस|"
     r"वन|टू|थ्री|फोर|फ़ोर|फाइव|सिक्स|सेवन|एट|नाइन"
 )
+# Speech recognition writes these English words in Hindi letters when the caller speaks Hindi.
+HINDI_WORDS = {
+    **dict.fromkeys(("हाई", "हाइ", "उच्च"), "high"),
+    **dict.fromkeys(("नॉर्मल", "नार्मल", "नोर्मल", "सामान्य"), "normal"),
+    **dict.fromkeys(("लो", "कम"), "low"),
+    **dict.fromkeys(("क्रिटिकल", "क्रिटीकल"), "critical"),
+    **dict.fromkeys(("अर्जेंसी", "अर्जेन्सी", "अर्जन्सी"), "urgency"),
+    **dict.fromkeys(("प्रायोरिटी", "प्रायॉरिटी"), "priority"),
+}
+LEVELS = ("low", "normal", "high", "critical")
+LONGEST_AUDIO = 480000  # 30 seconds, the most that speech recognition accepts at once.
 PLAIN_YES = re.compile(rf"^{YES}[.!। ]*$", re.I)
 
 
@@ -67,6 +78,16 @@ def tool_message(call_id: str, name: str, arguments: dict[str, Any]) -> dict[str
         "content": None,
         "tool_calls": [{"id": call_id, "type": "function", "function": function}],
     }
+
+
+def plain_words(text: str) -> str:
+    return re.sub(r"[^\s।,.:!?]+", lambda word: HINDI_WORDS.get(word[0], word[0]), text.casefold())
+
+
+def only_urgency(text: str) -> str | None:
+    """The level, when the whole answer is one level such as "High." or "हाई है"."""
+    answer = re.sub(r"\s+(?:hai|है)$", "", plain_words(text).strip(" .!?।"))
+    return answer if answer in LEVELS else None
 
 
 class Session:
@@ -110,6 +131,8 @@ class Session:
         self.asked_details: list[str] = []
         self.technician_reports: list[str] = []
         self.meter_tasks: set[asyncio.Task] = set()
+        # Speech whose words are not known yet. A caller who goes on talking must not lose it.
+        self.unheard: np.ndarray | None = None
 
     @staticmethod
     def trim_history(history: list[dict[str, Any]]) -> None:
@@ -180,18 +203,27 @@ class Session:
     async def audio(self, data: bytes) -> None:
         frame = self.protocol.decode(data)
         probability = await self.models.probability(self.vad, frame)
+        was_active = self.endpoint.active
         started, utterance = self.endpoint.push(frame, probability)
         if started:
             await self.interrupt()
             await self.status("listening")
+        if self.unheard is not None and (started or was_active) and not self.endpoint.active:
+            # The caller went on after a short pause, or only a cough followed.
+            if utterance is None:
+                utterance = self.unheard
+            elif len(self.unheard) + len(utterance) <= LONGEST_AUDIO:
+                utterance = np.concatenate([self.unheard, utterance])
         if utterance is not None:
             self.end_of_speech = time.perf_counter() - self.endpoint.silence_frames * 0.032
             await self.interrupt()
             rid = self.response_id
+            self.unheard = utterance
             self.task = asyncio.create_task(self.turn(rid, audio=utterance))
 
     async def text(self, text: str, draft_id: str | None = None) -> None:
         await self.interrupt()
+        self.unheard = None
         self.end_of_speech = time.perf_counter()
         self.task = asyncio.create_task(self.turn(self.response_id, text=text, draft_id=draft_id))
 
@@ -262,6 +294,8 @@ class Session:
                         )
                     finally:
                         meter.metrics["stt_ms"] = (time.perf_counter() - start) * 1000
+                if self.current(rid):
+                    self.unheard = None
                 if not text.strip() or not self.current(rid):
                     meter.outcome = "empty" if not text.strip() else "interrupted"
                     return
@@ -327,12 +361,7 @@ class Session:
                         and self.intake_issue
                         and (self.intake_urgency or answered)
                     ):
-                        if answered or text.strip().casefold().strip(" .!?") in {
-                            "low",
-                            "normal",
-                            "high",
-                            "critical",
-                        }:
+                        if answered or only_urgency(text):
                             next_call = (
                                 "list_existing_tickets",
                                 {"asset_id": self.tools.current_asset},
@@ -398,7 +427,15 @@ class Session:
                         unsaid = None
                         if call["name"] == "ask":
                             field = call["arguments"].get("field")
-                            if field not in QUESTIONS:
+                            if field == "issue" and self.tools.current_asset:
+                                self.recall_fault(machines)
+                                field = self.missing()
+                            # With a machine and a fault known, ask for what is missing instead.
+                            if field not in QUESTIONS or (
+                                field == "clarify"
+                                and self.tools.current_asset
+                                and self.intake_issue
+                            ):
                                 field = self.missing()
                             self.last_question = field
                             answer = question(field, self.language)
@@ -416,6 +453,7 @@ class Session:
                             break
                         args = dict(call["arguments"])
                         if call["name"] == "draft_ticket":
+                            self.recall_fault(machines)
                             if not self.intake_issue or not self.intake_urgency:
                                 self.last_question = "issue" if not self.intake_issue else "urgency"
                                 answer = question(self.last_question, self.language)
@@ -540,6 +578,7 @@ class Session:
             # Only the kind of error: its text may hold a caller's words.
             logger.warning("A reply failed: %s", type(exc).__name__)
             if self.current(rid):
+                self.unheard = None  # The caller is asked to say it again.
                 for event in self.pending.values():
                     event.set()
                 self.pending.clear()
@@ -687,7 +726,7 @@ class Session:
     ) -> None:
         """Retain only technician text, never derive incident facts from tool output."""
         self.technician_reports = [*self.technician_reports[-3:], text[:1000]]
-        lowered = text.casefold()
+        lowered = plain_words(text)
         if HOW_TO.search(lowered) and not detail:
             pass  # A question about using the machine is answered, never turned into a ticket.
         elif detail and self.intake_issue:
@@ -704,6 +743,7 @@ class Session:
         elif (
             self.last_question == "issue"
             and len(text.strip()) >= 8
+            and not only_urgency(text)
             and not CONFIRM.fullmatch(text.strip())
         ):
             self.intake_issue = text[:600]
@@ -718,15 +758,23 @@ class Session:
             self.intake_urgency = None
         elif urgency:
             self.intake_urgency = urgency.group(1)
-            # A report with an urgency is about a fault, also in words the list above lacks.
-            if (
-                not self.intake_issue
-                and not HOW_TO.search(lowered)
-                and self.describes_fault(text, machines or [])
-            ):
-                self.intake_issue = text[:600]
-        elif lowered.strip(" .!?") in {"low", "normal", "high", "critical"}:
-            self.intake_urgency = lowered.strip(" .!?")
+        elif level := only_urgency(text):
+            self.intake_urgency = level
+        else:
+            return
+        # A report with an urgency is about a fault, also in words the list above lacks.
+        if self.intake_urgency:
+            self.recall_fault(machines or [])
+
+    def recall_fault(self, machines: list[dict]) -> None:
+        """Take the fault from what the caller already said, instead of asking for it again."""
+        if self.intake_issue:
+            return
+        for said in reversed(self.technician_reports):
+            words = plain_words(said)
+            if not HOW_TO.search(words) and self.describes_fault(words, machines):
+                self.intake_issue = said[:600]
+                return
 
     def confirms(self, text: str) -> bool:
         """A plain yes counts only as the reply to a ticket readback, not to another question."""
