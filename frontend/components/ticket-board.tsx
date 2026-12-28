@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { Check, ClipboardList, Clock3, Mic, Phone, Languages, RotateCcw, Search, Siren, Wrench } from "lucide-react";
+import { Check, ClipboardList, Clock3, Mic, Phone, Languages, RotateCcw, Search, Siren, TriangleAlert, Wrench } from "lucide-react";
 import { api } from "@/lib/use-voice";
 import { LANGUAGES, useBoardLanguage } from "@/lib/board-language";
 import { Button } from "./ui/affect-button";
@@ -10,6 +10,7 @@ import { FloorHeader } from "./floor-header";
 import { FennMascot } from "./ui/fenn-mascot";
 import { useRemote } from "./operations-data";
 import { useReadOnly } from "./read-only";
+import { DictateButton } from "./dictate-button";
 
 export type BoardTicket = {
   id: string;
@@ -27,6 +28,7 @@ export type BoardTicket = {
   done_note_original?: string;
   raised_by: string | null;
   raised_phone?: string | null;
+  may_be_dangerous?: boolean;
 };
 type Board = { name?: string; phone?: string | null; call_link?: string; can_translate?: boolean; open: BoardTicket[]; done: BoardTicket[] };
 const stamp = (value: string) =>
@@ -164,6 +166,9 @@ export function TicketBoard({ company }: { company?: string }) {
               <li key={ticket.id} className="desk-ticket">
                 <Machine ticket={ticket}><Badge tone={tones[ticket.urgency] ?? "neutral"} dot>{ticket.urgency[0].toUpperCase() + ticket.urgency.slice(1)}</Badge></Machine>
                 <Words className="desk-issue" text={ticket.issue} original={ticket.issue_original} language={language} />
+                {ticket.may_be_dangerous && (
+                  <p className="desk-danger"><TriangleAlert size={14} aria-hidden="true" /> <span><strong>May be dangerous.</strong> Reported as {ticket.urgency}, but someone could get hurt. Check it first.</span></p>
+                )}
                 <RaisedBy ticket={ticket} />
                 {admin && finishing === ticket.id && (
                   <form
@@ -174,10 +179,11 @@ export function TicketBoard({ company }: { company?: string }) {
                     }}
                   >
                     <label>What was fixed? <small>Optional. Everyone can read it.</small>
-                      <input autoFocus value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} />
+                      <textarea autoFocus rows={note.length > 60 ? 3 : 1} value={note} maxLength={600} onChange={(event) => setNote(event.target.value)} />
                     </label>
                     <div>
                       <Button type="submit" size="sm" loading={saving} icon={<Check size={14} />}>Mark done</Button>
+                      {data.can_translate && <DictateButton onText={(text) => setNote((before) => `${before} ${text}`.trim().slice(0, 600))} onProblem={setFailure} />}
                       <Button size="sm" variant="ghost" onClick={() => setFinishing(null)}>Cancel</Button>
                     </div>
                   </form>

@@ -155,7 +155,7 @@ async def visit(company, session, hours):
     await company.execute(
         "INSERT INTO tickets(id,company_id,draft_id,asset_id,issue,urgency,created,raised_phone) "
         "VALUES (?,?,?,?,'Broken','low',?,'9876543210')",
-        (session, company.id, session, "CR-01" if hours > 1 else "LB-03", at),
+        (session, company.id, session, "FM-02" if hours > 1 else "LB-03", at),
     )
 
 
@@ -201,7 +201,7 @@ async def test_samples_are_renewed_without_copies_or_a_new_link(tmp_path):
     kinds = {row["outcome"] for row in records}
     assert kinds == {"ticket_created", "lookup_only"}
     board = await again.ticket_board()
-    assert len(board["open"]) == 3 and len(board["done"]) == 6
+    assert len(board["open"]) == 4 and len(board["done"]) == 6
 
 
 async def test_older_private_records_go_to_the_first_real_company(tmp_path):
@@ -224,3 +224,18 @@ def test_demo_does_not_touch_other_companies(client, monkeypatch):
     client.cookies.clear()
     assert enter(client)["company"]["id"] != company
     assert client.get(f"/api/sessions/{company}").status_code == 404
+
+
+async def test_a_visitors_ticket_gives_way_to_a_new_sample(tmp_path):
+    """An update can add a sample ticket for a machine that a visitor just reported."""
+    store = Store(str(tmp_path / "s.sqlite3"))
+    await store.initialize()
+    await Showcase(store).prepare()
+    company = await Showcase(store).company()
+    await company.execute("DELETE FROM tickets WHERE asset_id='CV-04'")
+    await visit(company, "new", 0.2)
+    await company.execute("UPDATE tickets SET asset_id='CV-04' WHERE id='new'")
+    await Showcase(store).prepare()
+    board = await company.ticket_board()
+    assert [t["id"] for t in board["open"] if t["asset_id"] == "CV-04"] != ["new"]
+    assert len(board["open"]) == 4

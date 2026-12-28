@@ -188,7 +188,7 @@ class Company(Store):
         """The public board shows the work and who raised it. Phone numbers are for admins."""
         fields = (
             "SELECT t.id,t.asset_id,m.name AS asset_name,m.location,t.issue,t.urgency,t.created,"
-            f"t.status,t.done_at,t.done_by,t.done_note,t.raised_by"
+            f"t.status,t.done_at,t.done_by,t.done_note,t.raised_by,t.risk"
             f"{',t.raised_phone' if private and not self.viewer else ''} FROM tickets t "
             "LEFT JOIN machines m ON m.company_id=t.company_id AND m.asset_id=t.asset_id "
             "WHERE t.company_id=? AND "
@@ -220,6 +220,11 @@ class Company(Store):
                 [(self.id, language, key, text) for key, text in texts.items()],
             )
             await db.commit()
+
+    async def save_risk(self, ticket_id: str, risk: float) -> None:
+        await self.execute(
+            "UPDATE tickets SET risk=? WHERE company_id=? AND id=?", (risk, self.id, ticket_id)
+        )
 
     async def finish_ticket(self, ticket_id: str, by: str, note: str) -> bool:
         """False when the ticket is unknown or someone already finished it."""

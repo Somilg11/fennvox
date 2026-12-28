@@ -165,6 +165,8 @@ class Store:
                 "CREATE UNIQUE INDEX one_open_ticket ON tickets(company_id, asset_id) "
                 "WHERE status='open'"
             )
+        if "risk" not in await columns(db, "tickets"):
+            await db.execute("ALTER TABLE tickets ADD COLUMN risk REAL")
         await db.execute("INSERT OR IGNORE INTO metadata VALUES ('usage_started_at',?)", (now(),))
         await db.commit()
 

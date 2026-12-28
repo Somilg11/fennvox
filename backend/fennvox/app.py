@@ -27,6 +27,7 @@ from .access import (
 )
 from .company import MAX_MACHINES, Company
 from .config import Settings
+from .dictation import MAX_NOTE, DictationError, write_note
 from .engine import Session
 from .http_guard import HttpGuard
 from .insights import Insights
@@ -36,8 +37,10 @@ from .manuals import MAX_TEXT, ManualError, ManualReader
 from .models import Models
 from .policy import PolicyUpdate
 from .provider import Provider
+from .safety import SafetyCheck, marked
 from .showcase import Showcase
 from .store import Store
+from .tools import spoken_terms
 from .translation import Language, Translator
 
 logger = logging.getLogger("fennvox.app")
@@ -52,6 +55,7 @@ sarvam = httpx.AsyncClient(
 )
 storage = httpx.AsyncClient(timeout=20)
 translator = Translator(sarvam)
+safety = SafetyCheck(sarvam)
 manual_reader = ManualReader(sarvam, storage)
 # Which company uploaded each manual. A restart forgets them, and the admin uploads again.
 manual_jobs: dict[str, str] = {}
@@ -196,7 +200,7 @@ class SignUpRequest(Body):
 
 
 class FinishRequest(Body):
-    note: str = Field(default="", max_length=300)
+    note: str = Field(default="", max_length=MAX_NOTE)
 
 
 class MachineRequest(Body):
@@ -352,9 +356,12 @@ def sarvam_ready() -> bool:
 async def show_board(company: Company, language: str | None, private: bool = False) -> dict:
     tickets = await company.ticket_board(private=private)
     ready = sarvam_ready()
+    if ready:
+        safety.watch(company, tickets["open"])
     if language and ready:
         tickets = await translator.board(company, tickets, language)
-    return {**tickets, "can_translate": ready}
+    shown = {part: [marked(ticket) for ticket in tickets[part]] for part in ("open", "done")}
+    return {**tickets, **shown, "can_translate": ready}
 
 
 @app.get("/api/links/board/{link}", dependencies=[Depends(local)])
@@ -420,6 +427,23 @@ async def reopen_ticket(ticket_id: str, company: Own, language: Language | None 
     if not await company.reopen_ticket(ticket_id):
         raise HTTPException(409, "This machine already has an open ticket")
     return await show_board(company, language, private=True)
+
+
+@app.post("/api/repair-note", dependencies=[Depends(same_origin)])
+async def repair_note(request: Request, company: Own) -> dict:
+    """The body is the recording. Nothing is saved: the admin checks the text first."""
+    need_sarvam()
+    slow_down(f"dictate:{company.id}")
+    audio = await request.body()
+    terms = spoken_terms(await company.machines())[:200]
+    try:
+        kind = request.headers.get("content-type", "")
+        return {"text": await write_note(sarvam, audio, kind, terms)}
+    except DictationError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("Dictation failed: %s", type(exc).__name__)
+        raise HTTPException(502, "Sarvam could not write this now. Type the note") from None
 
 
 @app.get("/api/machines")

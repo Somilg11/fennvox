@@ -79,7 +79,15 @@
 .desk-ticket.is-done > footer { min-height:0; }
 .desk-ticket.is-done .desk-issue { color:var(--soft); font-size:12px; }
 .desk-finish { display:grid; gap:10px; animation:settle .28s var(--ease-out); }
-.desk-finish > div { display:flex; gap:8px; }
+.desk-finish > div { display:flex; flex-wrap:wrap; gap:8px; }
+.desk-finish textarea { width:100%; min-height:38px; padding:9px 11px; border-radius:7px; background:#33333a; color:#ededee; font:inherit; font-size:13px; line-height:1.5; resize:none; transition:background .18s ease; }
+.desk-finish textarea:hover { background:#38383f; }
+.desk-dictating { font-variant-numeric:tabular-nums; }
+.desk-dictating svg { color:#f2857b; animation:dictating 1.2s ease-in-out infinite; }
+@keyframes dictating { 50% { opacity:.35; } }
+.desk-danger { display:flex; gap:8px; margin:0; padding:9px 11px; border-radius:8px; background:#3a2a17; color:#f3cf9f; font-size:12px; line-height:1.5; }
+.desk-danger svg { flex:none; margin-top:2px; }
+.desk-danger strong { font-weight:600; }
 
 /* The workspace gives every footer its own spacing; these sit inside cards. */
 :is(.floor,.app-shell) .desk-ticket > footer,.asset-sheet .machine-guides footer { margin-bottom:0; padding:0; }

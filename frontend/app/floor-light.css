@@ -22,6 +22,7 @@ body:has(.floor[data-theme="light"]) { background:#fff; color-scheme:light; }
 .floor[data-theme="light"] .desk-tile[data-urgency="done"] { background:#e2f4e8; color:#1b7a42; }
 .floor[data-theme="light"] .desk-person i { background:#ececea; color:#3a3a3f; }
 .floor[data-theme="light"] :is(.desk-note,.call-sent) { background:#e9f6ed; color:#17653a; }
+.floor[data-theme="light"] .desk-danger { background:#fdf0dc; color:#7a4306; }
 .floor[data-theme="light"] .desk-notice { background:#fdecea; color:#9c241c; }
 .floor[data-theme="light"] :is(.desk-search,.call-type input,.desk-fields input) { background:var(--fill); color:#171717; }
 .floor[data-theme="light"] .desk-search input { color:#171717; }

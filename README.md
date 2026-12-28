@@ -44,7 +44,7 @@ Every company has its own two links, machines, tickets, calls and rules. A phone
 - **Backend:** Python 3.11, FastAPI, asyncio, Pydantic
 - **Transport:** WebSockets, AudioWorklet, Web Audio API, versioned PCM frames
 - **Persistence:** SQLite
-- **Sarvam:** Saaras v4 (speech-to-text), Sarvam 105B (tool decisions), Bulbul v3 (text-to-speech), Document AI (manuals), Mayura (ticket board translation), Token Factory with Gemma 4 (machine details)
+- **Sarvam:** Saaras v4 (speech-to-text), Sarvam 105B (tool decisions), Bulbul v3 (text-to-speech), Document AI (manuals), Mayura (ticket board translation), Prism (marks tickets that may be dangerous), Dictate (spoken repair notes), Token Factory with Gemma 4 (machine details)
 - **Optional:** Gemini, Groq or OpenAI-compatible language providers with local speech mode
 
 ## Architecture
@@ -113,6 +113,8 @@ The draft can be wrong about a specific model, so callers hear only the steps yo
 ### Read the board in another language
 
 With `SARVAM_API_KEY` set, the ticket board has a language menu. Problems and repair notes are translated by Mayura, and the reported words stay below because a translation can be wrong. The browser remembers the choice. Each text is translated once per language and then kept in the database. Without a key, or when a translation fails, the board shows the original words. Buttons and headings stay in English.
+
+With the same key, Sarvam Prism reads each new ticket once. When a fault sounds dangerous for people but was not reported as critical, the board says **May be dangerous**. The urgency stays as reported, and a missing mark does not mean that a machine is safe. When closing a ticket, an admin can choose **Speak** and say what was fixed for up to 30 seconds. Sarvam Dictate writes the note, and nothing is saved until **Mark done**.
 
 The first company created on an existing database takes over the calls and tickets recorded before companies existed.
 

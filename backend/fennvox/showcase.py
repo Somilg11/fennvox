@@ -238,6 +238,17 @@ CALLS: list[tuple[float, str, str, str, str, str, str | None, str | None]] = [
         "फोर्क भार के साथ अपने आप नीचे आ रहा है",
         "Replaced the lift cylinder seal",
     ),
+    # Called normal, though it can hurt someone: the safety check should mark it on the board.
+    (
+        1.4 * HOUR,
+        "Imran",
+        "en-IN",
+        "CR-01",
+        "normal",
+        "The hook on overhead crane 01 slips down a little while it holds a load. Normal urgency.",
+        "The hook slips down a little while it holds a load.",
+        None,
+    ),
 ]
 SPOKEN = {
     "en-IN": ("I have the ticket ready. Is it right?", "Yes, send it", "Ticket {} is raised."),
@@ -304,6 +315,11 @@ async def write(db: aiosqlite.Connection, company: str, now: datetime) -> None:
     await db.executemany(
         "INSERT INTO rules VALUES (?,?,1,?) ON CONFLICT(company_id,name) DO UPDATE SET enabled=1",
         [(company, tool, now.isoformat()) for tool in TOOL_POLICY],
+    )
+    # A machine takes one open ticket, so a visitor's gives way to the sample.
+    await db.executemany(
+        "DELETE FROM tickets WHERE company_id=? AND asset_id=? AND status='open'",
+        [(company, call[3]) for call in CALLS if call[6] and call[7] is None],
     )
     for index, call in enumerate(CALLS):
         await write_call(db, company, now, index, call)

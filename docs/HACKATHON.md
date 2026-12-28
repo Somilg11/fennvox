@@ -16,6 +16,8 @@ The pre-event baseline is commit `c12f6e4` (December 24, 2026, 19:43 IST). It co
 | Document AI | Parse, default model | Reads a machine manual (PDF or photo) into notes an admin checks |
 | Token Factory | `gemma4` | Drafts machine details and how-to steps as strict JSON from those notes |
 | Mayura | `mayura:v1` | Shows tickets in 11 languages, with the reported words kept below |
+| Prism | `sarvam-prism` | Marks tickets that sound dangerous for people but were not reported as critical |
+| Dictate | `/v2/dictate` | Writes a mechanic's spoken repair note when a ticket is closed |
 
 Browser microphone audio uses versioned PCM frames and WebSockets; speech requests and sentence synthesis use Sarvam REST. The local engine performs validation, access policy and persistence.
 
